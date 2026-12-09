@@ -41,10 +41,6 @@ path = "src/main.rs"
 name = "seed"
 path = "src/bin/seed.rs"
 
-[[bin]]
-name = "index"
-path = "api/index.rs"
-
 [profile.release]
 codegen-units = 1
 lto = "fat"
