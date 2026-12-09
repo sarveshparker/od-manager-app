@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Import preview{% endblock title %}
+{% block content %}
+<h1 class="h3 mb-3">Import preview</h1>
+<p><span class="badge text-bg-success">{{ valid_count }} valid</span> <span class="badge text-bg-danger">{{ invalid_count }} with errors</span></p>
+{% if rows | length > 0 %}
+<table class="table table-sm align-middle">
+  <thead><tr><th>Line</th><th>Name</th><th>Email</th><th>Roll no</th><th>Department</th><th>Year</th><th>Section</th><th>Advisor</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="{% if r.errors | length > 0 %}table-danger{% endif %}">
+      <td>{{ r.line }}</td><td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.roll_no }}</td><td>{{ r.department }}</td>
+      <td>{{ r.year }}</td><td>{{ r.section }}</td><td>{{ r.advisor_email }}</td>
+      <td>{% if r.errors | length > 0 %}<ul class="mb-0">{% for e in r.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% else %}OK{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if valid_count > 0 %}
+<form method="post" action="/admin/students/import/confirm" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn-primary" type="submit">Import {{ valid_count }} valid row(s)</button>
+</form>
+{% endif %}
+<a class="btn btn-link" href="/admin/students/import">Upload another file</a>
+{% endblock content %}

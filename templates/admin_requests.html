@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}All requests{% endblock title %}
+{% block content %}
+<h1 class="h3 mb-3">All OD requests</h1>
+<form method="get" action="/admin/requests" class="row g-2 mb-3">
+  <div class="col-md-2"><select class="form-select" name="status"><option value="">Any status</option>
+    {% for s in statuses %}<option value="{{ s.value }}" {% if s.value == q.status %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="department_id"><option value="">Any department</option>
+    {% for d in departments %}<option value="{{ d.value }}" {% if d.value == q.department_id %}selected{% endif %}>{{ d.label }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="od_type"><option value="">Any type</option>
+    {% for t in od_types %}<option value="{{ t.value }}" {% if t.value == q.od_type %}selected{% endif %}>{{ t.label }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><input class="form-control" type="date" name="from" value="{{ q.from }}" title="From date"></div>
+  <div class="col-md-2"><input class="form-control" type="date" name="to" value="{{ q.to }}" title="To date"></div>
+  <div class="col-md-2"><button class="btn btn-primary" type="submit">Filter</button> <a class="btn btn-link" href="/admin/requests">Reset</a></div>
+</form>
+{% set show_student = true %}
+{% set empty_text = "No requests match these filters." %}
+{% include "_request_table.html" %}
+{% endblock content %}

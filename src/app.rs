@@ -1,0 +1,142 @@
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::{ConnectInfo, DefaultBodyLimit};
+use axum::http::Method;
+use axum::middleware;
+use axum::routing::{get, post};
+use tower_governor::GovernorLayer;
+use tower_governor::errors::GovernorError;
+use tower_governor::governor::GovernorConfigBuilder;
+use tower_governor::key_extractor::KeyExtractor;
+use tower_http::services::ServeDir;
+use tower_http::trace::TraceLayer;
+use tower_sessions::cookie::{SameSite, time::Duration};
+use tower_sessions::{Expiry, SessionManagerLayer};
+use tower_sessions_sqlx_store::SqliteStore;
+
+use crate::auth::csrf;
+use crate::config::Config;
+use crate::handlers::{admin, approver, auth as auth_h, index, requests, student};
+use crate::mailer::Mailer;
+use crate::state::AppState;
+use crate::{db, templates};
+
+/// Rate-limit key: peer IP. Falls back to loopback when there is no socket (in-memory tests).
+#[derive(Clone)]
+struct PeerIpOrLocal;
+
+impl KeyExtractor for PeerIpOrLocal {
+    type Key = IpAddr;
+
+    fn extract<T>(&self, req: &axum::http::Request<T>) -> Result<Self::Key, GovernorError> {
+        Ok(req
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|c| c.0.ip())
+            .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST)))
+    }
+}
+
+pub async fn build_state(config: Config) -> Result<AppState, Box<dyn std::error::Error>> {
+    let pool = db::connect(&config.database_url).await?;
+    db::migrate(&pool).await?;
+    tokio::fs::create_dir_all(&config.upload_dir).await?;
+    Ok(AppState {
+        pool,
+        tera: Arc::new(templates::build()?),
+        mailer: Arc::new(Mailer::new(config.smtp.as_ref())),
+        config: Arc::new(config),
+    })
+}
+
+pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error::Error>> {
+    let store = SqliteStore::new(state.pool.clone());
+    store.migrate().await?;
+    let session_layer = SessionManagerLayer::new(store)
+        .with_name("od_session")
+        .with_http_only(true)
+        .with_same_site(SameSite::Lax)
+        .with_secure(state.config.production)
+        .with_expiry(Expiry::OnInactivity(Duration::hours(8)));
+
+    let governor = GovernorConfigBuilder::default()
+        .key_extractor(PeerIpOrLocal)
+        .per_second(12)
+        .burst_size(state.config.login_burst)
+        .methods(vec![Method::POST])
+        .finish()
+        .ok_or("invalid rate limit configuration")?;
+    let login_post = Router::new()
+        .route("/login", post(auth_h::login_submit))
+        .layer(GovernorLayer::new(Arc::new(governor)));
+
+    let upload_limit = DefaultBodyLimit::max(6 * 1024 * 1024);
+    let router = Router::new()
+        .route("/", get(index))
+        .route("/login", get(auth_h::login_form))
+        .route("/logout", post(auth_h::logout))
+        // student
+        .route("/student", get(student::dashboard))
+        .route(
+            "/student/apply",
+            get(student::apply_form)
+                .post(student::apply_submit)
+                .layer(upload_limit),
+        )
+        .route("/student/requests", get(student::my_requests))
+        .route("/student/requests/{id}/cancel", post(requests::cancel))
+        // shared
+        .route("/requests/{id}", get(requests::detail))
+        .route("/requests/{id}/document", get(requests::document))
+        // advisor / HOD
+        .route("/approvals", get(approver::queue))
+        .route("/approvals/history", get(approver::history))
+        .route("/approvals/{id}/decide", post(approver::decide))
+        // admin
+        .route(
+            "/admin/users",
+            get(admin::users_list).post(admin::user_create),
+        )
+        .route("/admin/users/new", get(admin::user_new))
+        .route("/admin/users/{id}/edit", get(admin::user_edit))
+        .route("/admin/users/{id}", post(admin::user_update))
+        .route("/admin/users/{id}/toggle", post(admin::user_toggle))
+        .route(
+            "/admin/users/{id}/reset-password",
+            post(admin::user_reset_password),
+        )
+        .route(
+            "/admin/departments",
+            get(admin::departments_list).post(admin::department_create),
+        )
+        .route("/admin/departments/{id}", post(admin::department_update))
+        .route(
+            "/admin/students",
+            get(admin::students_list).post(admin::student_create),
+        )
+        .route("/admin/students/new", get(admin::student_new))
+        .route("/admin/students/import", get(admin::import_form))
+        .route(
+            "/admin/students/import/preview",
+            post(admin::import_preview).layer(upload_limit),
+        )
+        .route(
+            "/admin/students/import/confirm",
+            post(admin::import_confirm),
+        )
+        .route("/admin/students/{id}/edit", get(admin::student_edit))
+        .route("/admin/students/{id}", post(admin::student_update))
+        .route("/admin/requests", get(admin::all_requests))
+        .route("/admin/reports", get(admin::reports_page))
+        .route("/admin/reports/export", get(admin::reports_export))
+        .merge(login_post)
+        // Only ./static is served directly; uploads go through an authorized route.
+        .nest_service("/static", ServeDir::new("static"))
+        .with_state(state)
+        .layer(middleware::from_fn(csrf::guard))
+        .layer(session_layer)
+        .layer(TraceLayer::new_for_http());
+    Ok(router)
+}

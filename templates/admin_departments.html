@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Departments{% endblock title %}
+{% block content %}
+<h1 class="h3 mb-3">Departments</h1>
+<table class="table align-middle">
+  <thead><tr><th>Name</th><th>HOD</th><th></th></tr></thead>
+  <tbody>
+  {% for d in departments %}
+    <tr>
+      <form method="post" action="/admin/departments/{{ d.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <td><input class="form-control" name="name" value="{{ d.name }}" required maxlength="100"></td>
+        <td><select class="form-select" name="hod_user_id"><option value="">— none —</option>
+          {% for h in hods %}<option value="{{ h.value }}" {% if h.value == d.hod_user_id %}selected{% endif %}>{{ h.label }}</option>{% endfor %}</select></td>
+        <td><button class="btn btn-sm btn-outline-primary" type="submit">Save</button></td>
+      </form>
+    </tr>
+  {% else %}
+    <tr><td colspan="3" class="text-center text-muted py-4">No departments yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<h2 class="h5">Add department</h2>
+<form method="post" action="/admin/departments" class="row g-2">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="col-md-5"><input class="form-control" name="name" placeholder="Department name" required maxlength="100"></div>
+  <div class="col-md-4"><select class="form-select" name="hod_user_id"><option value="">— no HOD yet —</option>
+    {% for h in hods %}<option value="{{ h.value }}">{{ h.label }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><button class="btn btn-primary" type="submit">Add</button></div>
+</form>
+{% endblock content %}

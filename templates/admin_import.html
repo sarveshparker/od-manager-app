@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Import students{% endblock title %}
+{% block content %}
+<h1 class="h3 mb-3">Import students from CSV</h1>
+<form method="post" action="/admin/students/import/preview?csrf_token={{ csrf_token }}" enctype="multipart/form-data" class="card card-body shadow-sm">
+  <p>Required columns: <code>name, email, roll_no, department, year</code>. Optional: <code>section, advisor_email</code>.
+  The department must match an existing department name. A random initial password is generated for each student and shown once after import.</p>
+  <input class="form-control mb-3" type="file" name="file" accept=".csv,text/csv" required>
+  <div><button class="btn btn-primary" type="submit">Preview</button> <a class="btn btn-link" href="/admin/students">Back</a></div>
+</form>
+{% endblock content %}

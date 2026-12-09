@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Request #{{ r.id }}{% endblock title %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <h1 class="h3">OD request #{{ r.id }} <span class="badge text-bg-{{ r.badge }}">{{ r.status_label }}</span></h1>
+  {% if r.can_cancel %}
+  <form method="post" action="/student/requests/{{ r.id }}/cancel" onsubmit="return confirm('Cancel this request?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-outline-danger" type="submit">Cancel request</button>
+  </form>
+  {% endif %}
+</div>
+<div class="card mb-4"><div class="card-body">
+  <dl class="row mb-0">
+    <dt class="col-sm-3">Student</dt><dd class="col-sm-9">{{ r.student_name }} ({{ r.roll_no }}), {{ r.department_name }}, year {{ r.year }} {{ r.section }}</dd>
+    <dt class="col-sm-3">Type</dt><dd class="col-sm-9">{{ r.od_type }}</dd>
+    <dt class="col-sm-3">Event</dt><dd class="col-sm-9">{% if r.event_name %}{{ r.event_name }}{% else %}<span class="text-muted">—</span>{% endif %}</dd>
+    <dt class="col-sm-3">Dates</dt><dd class="col-sm-9">{{ r.from_date }} → {{ r.to_date }} ({{ r.days }} day(s))</dd>
+    <dt class="col-sm-3">Reason</dt><dd class="col-sm-9">{{ r.reason }}</dd>
+    <dt class="col-sm-3">Proof</dt><dd class="col-sm-9">{% if r.has_document %}<a href="/requests/{{ r.id }}/document">Download document</a>{% else %}<span class="text-muted">None</span>{% endif %}</dd>
+    <dt class="col-sm-3">Submitted</dt><dd class="col-sm-9">{{ r.created_at }}</dd>
+  </dl>
+</div></div>
+
+{% if r.can_decide %}
+<div class="card mb-4 border-primary"><div class="card-body">
+  <h2 class="h5">Your decision</h2>
+  <form method="post" action="/approvals/{{ r.id }}/decide">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <textarea class="form-control mb-2" name="comment" rows="2" maxlength="1000" placeholder="Comment (required when rejecting)"></textarea>
+    <button class="btn btn-success" name="action" value="approve" type="submit">Approve</button>
+    <button class="btn btn-danger" name="action" value="reject" type="submit">Reject</button>
+  </form>
+</div></div>
+{% endif %}
+
+<h2 class="h5">History</h2>
+{% if history | length == 0 %}
+  <p class="text-muted">No decisions recorded yet. The request is {{ r.status_label | lower }}.</p>
+{% else %}
+<ul class="list-group">
+  {% for h in history %}
+  <li class="list-group-item">
+    <strong>{{ h.action }}</strong> by {{ h.approver_name }} ({{ h.approver_role }}) <small class="text-muted">{{ h.acted_at }}</small>
+    {% if h.comment %}<div>{{ h.comment }}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock content %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Import result{% endblock title %}
+{% block content %}
+<h1 class="h3 mb-3">Import finished</h1>
+<div class="alert alert-warning">Initial passwords are shown only on this page. Copy them now and share them securely.</div>
+<table class="table table-sm">
+  <thead><tr><th>Name</th><th>Email</th><th>Roll no</th><th>Initial password</th><th></th></tr></thead>
+  <tbody>
+  {% for r in results %}
+    <tr><td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.roll_no }}</td>
+      <td>{% if r.temp_password %}<code>{{ r.temp_password }}</code>{% endif %}</td>
+      <td>{% if r.error %}<span class="text-danger">{{ r.error }}</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<a class="btn btn-primary" href="/admin/students">Back to students</a>
+{% endblock content %}

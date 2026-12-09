@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock title %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Reports</h1>
+  <a class="btn btn-outline-primary" href="/admin/reports/export">Export CSV</a>
+</div>
+<div class="row g-4">
+  <div class="col-md-6"><h2 class="h5">By department</h2>
+    <table class="table table-sm">{% for row in by_department %}<tr><td>{{ row[0] }}</td><td class="text-end">{{ row[1] }}</td></tr>{% else %}<tr><td class="text-muted">No data</td></tr>{% endfor %}</table></div>
+  <div class="col-md-6"><h2 class="h5">By type</h2>
+    <table class="table table-sm">{% for row in by_type %}<tr><td>{{ row[0] }}</td><td class="text-end">{{ row[1] }}</td></tr>{% else %}<tr><td class="text-muted">No data</td></tr>{% endfor %}</table></div>
+  <div class="col-md-6"><h2 class="h5">By month (start date)</h2>
+    <table class="table table-sm">{% for row in by_month %}<tr><td>{{ row[0] }}</td><td class="text-end">{{ row[1] }}</td></tr>{% else %}<tr><td class="text-muted">No data</td></tr>{% endfor %}</table></div>
+  <div class="col-md-6"><h2 class="h5">By status</h2>
+    <table class="table table-sm">{% for row in by_status %}<tr><td>{{ row[0] }}</td><td class="text-end">{{ row[1] }}</td></tr>{% else %}<tr><td class="text-muted">No data</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock content %}
