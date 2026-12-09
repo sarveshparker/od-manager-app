@@ -35,11 +35,4 @@
   </form>
   {% if departments | length == 0 %}<p class="text-muted mt-3">No departments exist yet. Ask the admin to add them first.</p>{% endif %}
 </div>
-<script>
-  (function () {
-    var role = document.getElementById("role"), cr = document.getElementById("cr-fields");
-    function sync() { cr.style.display = role.value === "cr" ? "" : "none"; }
-    role.addEventListener("change", sync); sync();
-  })();
-</script>
 {% endblock content %}

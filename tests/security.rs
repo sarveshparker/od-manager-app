@@ -144,3 +144,52 @@ async fn sql_injection_attempts_are_harmless() {
         .unwrap();
     assert!(n > 0);
 }
+
+#[tokio::test]
+async fn security_headers_are_sent() {
+    let app = TestApp::new().await;
+    let r = app.client().get("/login").await;
+    let h = |k: &str| r.headers.get(k).map(|v| v.to_str().unwrap().to_string());
+    assert_eq!(h("x-content-type-options").as_deref(), Some("nosniff"));
+    assert_eq!(h("x-frame-options").as_deref(), Some("DENY"));
+    assert_eq!(h("referrer-policy").as_deref(), Some("same-origin"));
+    let csp = h("content-security-policy").unwrap();
+    assert!(csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"), "{csp}");
+    assert!(!csp.contains("script-src 'self' 'unsafe-inline'"));
+}
+
+fn admin_fields<'a>(code: &'a str) -> Vec<(&'a str, &'a str)> {
+    vec![
+        ("setup_code", code),
+        ("name", "Boss"),
+        ("email", "boss@school.test"),
+        ("password", "LongEnough1"),
+        ("confirm_password", "LongEnough1"),
+    ]
+}
+
+#[tokio::test]
+async fn setup_requires_the_code_when_configured() {
+    let app = TestApp::empty_with(|c| c.setup_token = Some("s3cret-code".into())).await;
+    let mut c = app.client();
+    assert!(c.get("/setup").await.body.contains("Setup code"));
+    let r = c.post_form("/setup", "/setup", &admin_fields("wrong")).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(r.body.contains("Wrong setup code"));
+    let r = c.post_form("/setup", "/setup", &admin_fields("")).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let r = c.post_form("/setup", "/setup", &admin_fields("s3cret-code")).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    // the page is gone once an admin exists
+    assert_eq!(app.client().get("/setup").await.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn setup_is_disabled_in_production_without_a_code() {
+    let app = TestApp::empty_with(|c| c.production = true).await;
+    let mut c = app.client();
+    assert!(c.get("/setup").await.body.contains("SETUP_TOKEN"));
+    let r = c.post_form("/setup", "/setup", &admin_fields("")).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(c.get("/login").await.location.as_deref(), Some("/setup"));
+}

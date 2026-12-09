@@ -40,6 +40,34 @@ pub struct SetupForm {
     password: String,
     #[serde(skip_serializing)]
     confirm_password: String,
+    #[serde(skip_serializing)]
+    setup_code: String,
+}
+
+/// Setup is allowed when no setup code is configured (local use) or, in production, only with the code.
+fn setup_gate(state: &AppState, provided: Option<&str>) -> Result<(), &'static str> {
+    match (&state.config.setup_token, provided) {
+        (None, _) if state.config.production => {
+            Err("Setup is disabled until the SETUP_TOKEN environment variable is set on the server.")
+        }
+        (None, _) => Ok(()),
+        (Some(_), None) => Ok(()),
+        (Some(expected), Some(given)) => {
+            if constant_time_eq(expected.as_bytes(), given.trim().as_bytes()) {
+                Ok(())
+            } else {
+                Err("Wrong setup code")
+            }
+        }
+    }
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    let mut diff = (a.len() ^ b.len()) as u8;
+    for i in 0..a.len().max(b.len()) {
+        diff |= a.get(i).copied().unwrap_or(0) ^ b.get(i).copied().unwrap_or(0);
+    }
+    diff == 0
 }
 
 pub async fn setup_form(State(state): State<AppState>, session: Session) -> AppResult<Response> {
@@ -48,6 +76,10 @@ pub async fn setup_form(State(state): State<AppState>, session: Session) -> AppR
     }
     let mut ctx = base_context(&session, None).await?;
     ctx.insert("form", &SetupForm::default());
+    ctx.insert("needs_code", &state.config.setup_token.is_some());
+    if let Err(msg) = setup_gate(&state, None) {
+        ctx.insert("errors", &vec![msg.to_string()]);
+    }
     Ok(render(&state, "setup.html", &ctx)?.into_response())
 }
 
@@ -65,10 +97,20 @@ pub async fn setup_submit(
         .map(|e| validation_messages(&e))
         .unwrap_or_default();
     check_passwords(&form.password, &form.confirm_password, &mut errors);
+    let code = (state.config.setup_token.is_some()).then_some(form.setup_code.as_str());
+    let gate = if state.config.setup_token.is_some() {
+        setup_gate(&state, code)
+    } else {
+        setup_gate(&state, None)
+    };
+    if let Err(msg) = gate {
+        errors.insert(0, msg.to_string());
+    }
     if !errors.is_empty() {
         let mut ctx = base_context(&session, None).await?;
         ctx.insert("form", &form);
         ctx.insert("errors", &errors);
+        ctx.insert("needs_code", &state.config.setup_token.is_some());
         return Ok((
             StatusCode::UNPROCESSABLE_ENTITY,
             render(&state, "setup.html", &ctx)?,

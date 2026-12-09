@@ -31,4 +31,17 @@
     if ((path === h || (h.length > 1 && path.indexOf(h + "/") === 0)) && (!best || h.length > best.getAttribute("href").length)) best = a;
   });
   if (best) best.classList.add("active");
+
+  // Confirm dialogs for forms marked data-confirm (inline handlers are blocked by the CSP).
+  document.querySelectorAll("form[data-confirm]").forEach(function (f) {
+    f.addEventListener("submit", function (e) { if (!window.confirm(f.getAttribute("data-confirm"))) e.preventDefault(); });
+  });
+
+  // Registration: show the class fields only for the class representative role.
+  var role = document.getElementById("role"), cr = document.getElementById("cr-fields");
+  if (role && cr) {
+    var sync = function () { cr.style.display = role.value === "cr" ? "" : "none"; };
+    role.addEventListener("change", sync);
+    sync();
+  }
 })();

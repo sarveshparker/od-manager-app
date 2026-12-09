@@ -110,3 +110,10 @@ over HTTPS automatically and stores the SQLite database and uploads under `/data
 4. Optional: add `SMTP_*` variables in the service's Environment tab to send real emails.
 
 `PRODUCTION=true` (set in the blueprint) marks the session cookie `Secure`. Back up the `/data` disk regularly.
+
+## Security notes
+
+- Responses carry hardening headers (CSP, `X-Frame-Options: DENY`, `nosniff`, referrer policy).
+- First-run admin setup: set `SETUP_TOKEN` to require a secret setup code. In production
+  (`PRODUCTION=true`, automatic on Vercel) setup stays disabled until `SETUP_TOKEN` is set, so nobody
+  can claim an empty instance.

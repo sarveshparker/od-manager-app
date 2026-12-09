@@ -19,6 +19,9 @@ pub struct Config {
     pub smtp: Option<SmtpConfig>,
     /// Max login attempts per burst (per IP).
     pub login_burst: u32,
+    /// Secret code required to create the first admin (SETUP_TOKEN). In production, setup stays
+    /// disabled until it is set, so nobody can claim an empty instance.
+    pub setup_token: Option<String>,
 }
 
 fn env_opt(key: &str) -> Option<String> {
@@ -61,6 +64,7 @@ impl Config {
                 .unwrap_or(on_vercel),
             smtp,
             login_burst: 5,
+            setup_token: env_opt("SETUP_TOKEN"),
         }
     }
 
@@ -72,6 +76,7 @@ impl Config {
             production: false,
             smtp: None,
             login_burst: 5,
+            setup_token: None,
         }
     }
 }

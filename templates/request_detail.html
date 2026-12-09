@@ -17,7 +17,7 @@
 </dl></div>
 
 {% if r.can_cancel %}
-<form method="post" action="/student/requests/{{ r.id }}/cancel" class="mb-4" onsubmit="return confirm('Cancel this request?');">
+<form method="post" action="/student/requests/{{ r.id }}/cancel" class="mb-4" data-confirm="Cancel this request?">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="btn btn-outline-secondary" type="submit">Cancel request</button>
 </form>

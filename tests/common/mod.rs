@@ -27,6 +27,11 @@ impl TestApp {
         Self::build(false, |_| {}).await
     }
 
+    /// Empty installation with a tweaked config.
+    pub async fn empty_with(tweak: impl FnOnce(&mut Config)) -> Self {
+        Self::build(false, tweak).await
+    }
+
     async fn build(with_demo: bool, tweak: impl FnOnce(&mut Config)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let mut config = Config::for_test(&dir.path().join("test.db"), dir.path().join("uploads"));

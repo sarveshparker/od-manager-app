@@ -163,6 +163,7 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
         .with_state(state)
         .layer(middleware::from_fn(csrf::guard))
         .layer(session_layer)
+        .layer(middleware::from_fn(security_headers))
         .layer(TraceLayer::new_for_http());
     Ok(router)
 }
@@ -177,4 +178,28 @@ fn asset(content_type: &'static str, body: &'static str) -> impl axum::response:
         ],
         body,
     )
+}
+
+/// Browser hardening headers on every response (clickjacking, MIME sniffing, injected scripts, referrers).
+async fn security_headers(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::http::{HeaderName, HeaderValue};
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    let set = |h: &mut axum::http::HeaderMap, k: &'static str, v: &'static str| {
+        h.insert(HeaderName::from_static(k), HeaderValue::from_static(v));
+    };
+    set(h, "x-content-type-options", "nosniff");
+    set(h, "x-frame-options", "DENY");
+    set(h, "referrer-policy", "same-origin");
+    set(h, "permissions-policy", "camera=(), microphone=(), geolocation=()");
+    set(h, "cross-origin-opener-policy", "same-origin");
+    set(
+        h,
+        "content-security-policy",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'",
+    );
+    res
 }
