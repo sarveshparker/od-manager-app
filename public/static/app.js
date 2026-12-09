@@ -1,22 +1,29 @@
 (function () {
-  // Local clock in the top bar.
   var clock = document.getElementById("clock");
   function tick() {
     if (!clock) return;
-    var d = new Date();
-    var t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    var tz = (Intl.DateTimeFormat([], { timeZoneName: "short" }).formatToParts(d).find(function (p) { return p.type === "timeZoneName"; }) || {}).value || "";
-    clock.textContent = t + " " + tz;
+    clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   }
   tick();
   setInterval(tick, 15000);
 
-  // Mobile menu toggle.
-  var toggle = document.getElementById("menu-toggle");
-  var nav = document.getElementById("side-nav");
-  if (toggle && nav) toggle.addEventListener("click", function () { nav.classList.toggle("open"); });
+  // Menu overlay.
+  var menu = document.getElementById("menu");
+  var openBtn = document.getElementById("menu-open");
+  function setMenu(open) {
+    if (!menu) return;
+    menu.hidden = !open;
+    if (openBtn) openBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    document.body.style.overflow = open ? "hidden" : "";
+  }
+  if (openBtn) openBtn.addEventListener("click", function () { setMenu(true); });
+  var closeBtn = document.getElementById("menu-close");
+  if (closeBtn) closeBtn.addEventListener("click", function () { setMenu(false); });
+  var dim = document.getElementById("menu-dim");
+  if (dim) dim.addEventListener("click", function () { setMenu(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
 
-  // Highlight the current section in the sidebar.
+  // Underline the current section in the menu.
   var path = location.pathname;
   var best = null;
   document.querySelectorAll("#side-nav a").forEach(function (a) {
