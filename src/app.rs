@@ -10,7 +10,6 @@ use tower_governor::GovernorLayer;
 use tower_governor::errors::GovernorError;
 use tower_governor::governor::GovernorConfigBuilder;
 use tower_governor::key_extractor::KeyExtractor;
-use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 use tower_sessions::cookie::{SameSite, time::Duration};
 use tower_sessions::{Expiry, SessionManagerLayer};
@@ -159,10 +158,23 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
         .route("/admin/reports/export", get(admin::reports_export))
         .merge(limited_posts)
         // Only ./static is served directly; uploads go through an authorized route.
-        .nest_service("/static", ServeDir::new("public/static"))
+        .route("/static/app.css", get(|| async { asset("text/css; charset=utf-8", include_str!("../public/static/app.css")) }))
+        .route("/static/app.js", get(|| async { asset("application/javascript; charset=utf-8", include_str!("../public/static/app.js")) }))
         .with_state(state)
         .layer(middleware::from_fn(csrf::guard))
         .layer(session_layer)
         .layer(TraceLayer::new_for_http());
     Ok(router)
+}
+
+/// Static assets are compiled into the binary so they work on hosts without a file system layout
+/// (such as Vercel). Cached for an hour.
+fn asset(content_type: &'static str, body: &'static str) -> impl axum::response::IntoResponse {
+    (
+        [
+            (axum::http::header::CONTENT_TYPE, content_type),
+            (axum::http::header::CACHE_CONTROL, "public, max-age=3600"),
+        ],
+        body,
+    )
 }
