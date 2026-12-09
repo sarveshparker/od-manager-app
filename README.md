@@ -100,10 +100,12 @@ tests/            integration tests
 ## Deploying (Render, HTTPS included)
 
 GitHub Pages cannot run this server. `render.yaml` and the `Dockerfile` deploy it to Render, which serves it
-over HTTPS automatically and keeps the SQLite database and uploads on a persistent disk (`/data`).
+over HTTPS automatically and stores the SQLite database and uploads under `/data`.
 
 1. Push the repo to GitHub.
-2. Render dashboard → **New → Blueprint** → pick this repo → **Apply**. (A persistent disk needs a paid plan.)
+2. Render dashboard → **New → Blueprint** → pick this repo → **Apply**. The blueprint uses the **free plan**, which has no
+   persistent disk: data is wiped on restart, redeploy and idle spin-down (demo use only). For real use set `plan: starter`
+   and uncomment the `disk` block in `render.yaml`.
 3. Open the `https://<name>.onrender.com` URL, go to `/setup` and create the admin **immediately**.
 4. Optional: add `SMTP_*` variables in the service's Environment tab to send real emails.
 

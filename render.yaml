@@ -1,14 +1,16 @@
-# Render Blueprint: one web service with a persistent disk for the SQLite DB and uploads.
+# Render Blueprint (FREE plan). No persistent disk: the SQLite database and uploads live in the
+# container's temporary storage and are wiped on every restart, redeploy and idle spin-down.
+# For real use, switch to `plan: starter` and uncomment the disk block below.
 services:
   - type: web
     name: od-manager
     runtime: docker
-    plan: starter          # persistent disks need a paid plan
+    plan: free
     healthCheckPath: /login
-    disk:
-      name: od-data
-      mountPath: /data
-      sizeGB: 1
+    # disk:
+    #   name: od-data
+    #   mountPath: /data
+    #   sizeGB: 1
     envVars:
       - key: PRODUCTION
         value: "true"
@@ -16,6 +18,3 @@ services:
         value: sqlite:///data/od.db
       - key: UPLOAD_DIR
         value: /data/uploads
-      # Optional email (otherwise emails are only logged):
-      # - key: SMTP_HOST
-      #   sync: false
