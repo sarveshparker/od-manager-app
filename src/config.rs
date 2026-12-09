@@ -41,7 +41,10 @@ impl Config {
         });
         Config {
             database_url: env_opt("DATABASE_URL").unwrap_or_else(|| "sqlite://./data/od.db".into()),
-            bind_addr: env_opt("BIND_ADDR").unwrap_or_else(|| "127.0.0.1:3000".into()),
+            // Hosts such as Render provide PORT and expect the app to listen on all interfaces.
+            bind_addr: env_opt("BIND_ADDR")
+                .or_else(|| env_opt("PORT").map(|p| format!("0.0.0.0:{p}")))
+                .unwrap_or_else(|| "127.0.0.1:3000".into()),
             upload_dir: env_opt("UPLOAD_DIR")
                 .unwrap_or_else(|| "./uploads".into())
                 .into(),

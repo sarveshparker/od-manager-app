@@ -25,12 +25,26 @@ use crate::{db, templates};
 
 /// Rate-limit key: peer IP. Falls back to loopback when there is no socket (in-memory tests).
 #[derive(Clone)]
-struct PeerIpOrLocal;
+struct PeerIpOrLocal {
+    /// Behind a trusted reverse proxy (production hosting) use the address the proxy appended
+    /// to X-Forwarded-For; otherwise the proxy's own IP would be shared by every visitor.
+    trust_proxy: bool,
+}
 
 impl KeyExtractor for PeerIpOrLocal {
     type Key = IpAddr;
 
     fn extract<T>(&self, req: &axum::http::Request<T>) -> Result<Self::Key, GovernorError> {
+        if self.trust_proxy
+            && let Some(ip) = req
+                .headers()
+                .get("x-forwarded-for")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.rsplit(',').next())
+                .and_then(|v| v.trim().parse::<IpAddr>().ok())
+        {
+            return Ok(ip);
+        }
         Ok(req
             .extensions()
             .get::<ConnectInfo<SocketAddr>>()
@@ -62,7 +76,9 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
         .with_expiry(Expiry::OnInactivity(Duration::hours(8)));
 
     let governor = GovernorConfigBuilder::default()
-        .key_extractor(PeerIpOrLocal)
+        .key_extractor(PeerIpOrLocal {
+            trust_proxy: state.config.production,
+        })
         .per_second(12)
         .burst_size(state.config.login_burst)
         .methods(vec![Method::POST])

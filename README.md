@@ -96,3 +96,15 @@ tests/            integration tests
 * Records a user may not see return 404. Wrong role returns 403.
 * Uploads: PDF/JPG/PNG only, ≤ 5 MB, content signature checked, stored under random names in `UPLOAD_DIR` and served only through `/requests/{id}/document` after an access check.
 * SQL: only parameterized SQLx queries (SQLx 0.9 also rejects runtime-built SQL strings).
+
+## Deploying (Render, HTTPS included)
+
+GitHub Pages cannot run this server. `render.yaml` and the `Dockerfile` deploy it to Render, which serves it
+over HTTPS automatically and keeps the SQLite database and uploads on a persistent disk (`/data`).
+
+1. Push the repo to GitHub.
+2. Render dashboard → **New → Blueprint** → pick this repo → **Apply**. (A persistent disk needs a paid plan.)
+3. Open the `https://<name>.onrender.com` URL, go to `/setup` and create the admin **immediately**.
+4. Optional: add `SMTP_*` variables in the service's Environment tab to send real emails.
+
+`PRODUCTION=true` (set in the blueprint) marks the session cookie `Secure`. Back up the `/data` disk regularly.
