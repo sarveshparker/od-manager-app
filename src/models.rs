@@ -5,7 +5,7 @@ use sqlx::error::BoxDynError;
 use sqlx::sqlite::{SqliteTypeInfo, SqliteValueRef};
 use sqlx::{Decode, Encode, FromRow, Sqlite, Type};
 
-use crate::domain::{ApprovalAction, OdType, Role, Status};
+use crate::domain::{AccountStatus, ApprovalAction, OdType, Role, Status, Verdict};
 
 /// Lets domain enums be stored as TEXT without the domain module knowing about sqlx.
 macro_rules! sqlx_text_enum {
@@ -38,6 +38,8 @@ sqlx_text_enum!(Role);
 sqlx_text_enum!(OdType);
 sqlx_text_enum!(Status);
 sqlx_text_enum!(ApprovalAction);
+sqlx_text_enum!(AccountStatus);
+sqlx_text_enum!(Verdict);
 
 #[derive(Debug, Clone, FromRow)]
 pub struct User {
@@ -49,6 +51,8 @@ pub struct User {
     pub department_id: Option<i64>,
     pub is_active: bool,
     pub created_at: String,
+    pub approval_status: AccountStatus,
+    pub is_cr: bool,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize)]
@@ -67,6 +71,7 @@ pub struct Student {
     pub year: i64,
     pub section: String,
     pub advisor_user_id: Option<i64>,
+    pub is_cr: bool,
 }
 
 /// A request joined with the student, department and approver info.
@@ -105,4 +110,12 @@ pub struct ApprovalView {
     pub action: ApprovalAction,
     pub comment: String,
     pub acted_at: String,
+}
+
+#[derive(Debug, Clone, FromRow)]
+pub struct RecommendationView {
+    pub cr_name: String,
+    pub verdict: Verdict,
+    pub comment: String,
+    pub created_at: String,
 }

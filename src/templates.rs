@@ -14,6 +14,9 @@ const TEMPLATES: &[(&str, &str)] = &[
         "_request_table.html",
         include_str!("../templates/_request_table.html"),
     ),
+    ("register.html", include_str!("../templates/register.html")),
+    ("setup.html", include_str!("../templates/setup.html")),
+    ("cr_queue.html", include_str!("../templates/cr_queue.html")),
     ("login.html", include_str!("../templates/login.html")),
     (
         "student_dashboard.html",
@@ -92,6 +95,7 @@ struct UserCtx<'a> {
     email: &'a str,
     role: &'static str,
     role_label: &'static str,
+    is_cr: bool,
 }
 
 /// Context shared by every page: current user, flash messages and the CSRF token.
@@ -103,6 +107,7 @@ pub async fn base_context(session: &Session, user: Option<&User>) -> AppResult<C
         email: &u.email,
         role: u.role.as_str(),
         role_label: u.role.label(),
+        is_cr: u.is_cr,
     });
     ctx.insert("user", &user_ctx);
     ctx.insert("csrf_token", &csrf::token(session).await?);

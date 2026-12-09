@@ -12,7 +12,7 @@ use validator::Validate;
 use super::views::{self, od_type_choices, status_choices};
 use super::{opt_i64, parse_date, validation_messages};
 use crate::auth::{CurrentUser, flash, password, random_hex};
-use crate::domain::Role;
+use crate::domain::{AccountStatus, Role};
 use crate::errors::{AppError, AppResult};
 use crate::models::{Department, User};
 use crate::repositories::requests::Filters;
@@ -57,6 +57,9 @@ struct UserRow {
     is_active: bool,
     created_at: String,
     is_self: bool,
+    pending: bool,
+    status_label: &'static str,
+    is_cr: bool,
 }
 
 fn dept_names(depts: &[Department]) -> HashMap<i64, String> {
@@ -86,17 +89,90 @@ pub async fn users_list(
             role_label: u.role.label(),
             is_active: u.is_active,
             created_at: u.created_at,
+            pending: u.approval_status == AccountStatus::Pending,
+            status_label: u.approval_status.label(),
+            is_cr: u.is_cr,
         })
         .collect();
+    let (pending, others): (Vec<_>, Vec<_>) = rows.into_iter().partition(|r| r.pending);
     page(
         &state,
         &session,
         &user,
         "admin_users.html",
         StatusCode::OK,
-        |c| c.insert("users", &rows),
+        |c| {
+            c.insert("pending", &pending);
+            c.insert("users", &others);
+        },
     )
     .await
+}
+
+/// Approves or rejects a self-registered account. Approving an HOD fills an empty HOD seat.
+pub async fn user_review(
+    State(state): State<AppState>,
+    session: Session,
+    user: CurrentUser,
+    Path((id, decision)): Path<(i64, String)>,
+) -> AppResult<Response> {
+    admin(&user)?;
+    let target = target_user(&state, id).await?;
+    let status = match decision.as_str() {
+        "approve" => AccountStatus::Approved,
+        "reject" => AccountStatus::Rejected,
+        _ => return Err(AppError::NotFound),
+    };
+    users::set_approval_status(&state.pool, id, status).await?;
+    if status == AccountStatus::Approved
+        && target.role == Role::Hod
+        && let Some(dept) = target.department_id
+    {
+        let seat_empty = departments::find(&state.pool, dept)
+            .await?
+            .is_some_and(|d| d.hod_user_id.is_none());
+        if seat_empty {
+            departments::set_hod(&state.pool, dept, Some(id)).await?;
+        }
+    }
+    let (subject, body, flash_msg) = if status == AccountStatus::Approved {
+        (
+            "Your OD Manager account was approved",
+            "You can now log in with the email and password you registered with.",
+            "Account approved.",
+        )
+    } else {
+        (
+            "Your OD Manager registration was not approved",
+            "Please contact the administrator.",
+            "Account rejected.",
+        )
+    };
+    state.mailer.send(&target.email, subject, body).await;
+    flash::push(&session, "success", flash_msg).await?;
+    Ok(Redirect::to("/admin/users").into_response())
+}
+
+pub async fn student_toggle_cr(
+    State(state): State<AppState>,
+    session: Session,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> AppResult<Response> {
+    admin(&user)?;
+    let row = students::list(&state.pool)
+        .await?
+        .into_iter()
+        .find(|s| s.id == id)
+        .ok_or(AppError::NotFound)?;
+    students::set_cr(&state.pool, id, !row.is_cr).await?;
+    let msg = if row.is_cr {
+        "Class representative role removed."
+    } else {
+        "Student is now a class representative."
+    };
+    flash::push(&session, "success", msg).await?;
+    Ok(Redirect::to("/admin/students").into_response())
 }
 
 #[derive(Default, Serialize, Deserialize, Validate)]
@@ -551,6 +627,7 @@ struct StudentRowView {
     section: String,
     advisor_name: String,
     is_active: bool,
+    is_cr: bool,
 }
 
 pub async fn students_list(
@@ -572,6 +649,7 @@ pub async fn students_list(
             section: s.section,
             advisor_name: s.advisor_name.unwrap_or_default(),
             is_active: s.is_active,
+            is_cr: s.is_cr,
         })
         .collect();
     page(
@@ -756,6 +834,7 @@ pub async fn student_create(
             year: f.year,
             section: form.section.trim(),
             advisor_user_id: f.advisor,
+            ..Default::default()
         },
     )
     .await?;
@@ -1142,6 +1221,7 @@ pub async fn import_confirm(
                 year: r.year,
                 section: &r.section,
                 advisor_user_id: r.advisor_user_id,
+                ..Default::default()
             },
         )
         .await;

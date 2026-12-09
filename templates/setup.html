@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}First-time setup{% endblock title %}
+{% block heading %}Set up{% endblock heading %}
+{% block side_note %}<p class="side-note">Create the first administrator. This page disappears once an account exists.</p>{% endblock side_note %}
+{% block content %}
+<div class="auth-wrap">
+  <p class="auth-lead">Create the admin account.</p>
+  <form method="post" action="/setup" class="panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="mb-3"><label class="form-label">Name</label><input class="form-control" name="name" value="{{ form.name }}" required maxlength="100"></div>
+    <div class="mb-3"><label class="form-label">Email</label><input class="form-control" type="email" name="email" value="{{ form.email }}" required></div>
+    <div class="mb-3"><label class="form-label">Password (min 8)</label><input class="form-control" type="password" name="password" minlength="8" required autocomplete="new-password"></div>
+    <div class="mb-3"><label class="form-label">Confirm password</label><input class="form-control" type="password" name="confirm_password" minlength="8" required autocomplete="new-password"></div>
+    <button class="btn btn-primary" type="submit">Create admin</button>
+  </form>
+</div>
+{% endblock content %}

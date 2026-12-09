@@ -1,7 +1,9 @@
 pub mod admin;
 pub mod approver;
 pub mod auth;
+pub mod cr;
 pub mod files;
+pub mod register;
 pub mod requests;
 pub mod student;
 pub mod views;

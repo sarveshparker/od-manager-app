@@ -4,6 +4,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use serde::{Deserialize, Serialize};
 use tower_sessions::Session;
 
+use super::cr;
 use super::views::{self, badge};
 use crate::auth::{CurrentUser, flash};
 use crate::domain::{ApprovalAction, Role};
@@ -25,9 +26,23 @@ pub async fn queue(
     } else {
         requests::pending_for_hod(&state.pool, user.0.id).await?
     };
+    let mut items = Vec::new();
+    for v in &pending {
+        items.push(QueueItem {
+            row: views::RequestRow::new(v, Some(user.actor())),
+            recs: cr::recs_for(&state, v.id).await?,
+        });
+    }
     let mut ctx = base_context(&session, Some(&user.0)).await?;
-    ctx.insert("requests", &views::rows(&pending, Some(user.actor())));
+    ctx.insert("items", &items);
     Ok(render(&state, "approvals_queue.html", &ctx)?.into_response())
+}
+
+#[derive(Serialize)]
+struct QueueItem {
+    #[serde(flatten)]
+    row: views::RequestRow,
+    recs: Vec<cr::RecRow>,
 }
 
 #[derive(Serialize)]

@@ -18,7 +18,7 @@ use tower_sessions_sqlx_store::SqliteStore;
 
 use crate::auth::csrf;
 use crate::config::Config;
-use crate::handlers::{admin, approver, auth as auth_h, index, requests, student};
+use crate::handlers::{admin, approver, auth as auth_h, cr, index, register, requests, student};
 use crate::mailer::Mailer;
 use crate::state::AppState;
 use crate::{db, templates};
@@ -68,8 +68,11 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
         .methods(vec![Method::POST])
         .finish()
         .ok_or("invalid rate limit configuration")?;
-    let login_post = Router::new()
+    // Login, sign-up and first-run setup share one per-IP limiter.
+    let limited_posts = Router::new()
         .route("/login", post(auth_h::login_submit))
+        .route("/register", post(register::register_submit))
+        .route("/setup", post(register::setup_submit))
         .layer(GovernorLayer::new(Arc::new(governor)));
 
     let upload_limit = DefaultBodyLimit::max(6 * 1024 * 1024);
@@ -77,6 +80,11 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
         .route("/", get(index))
         .route("/login", get(auth_h::login_form))
         .route("/logout", post(auth_h::logout))
+        .route("/register", get(register::register_form))
+        .route("/setup", get(register::setup_form))
+        // class representative
+        .route("/cr", get(cr::class_queue))
+        .route("/cr/{id}/recommend", post(cr::recommend))
         // student
         .route("/student", get(student::dashboard))
         .route(
@@ -103,6 +111,8 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
         .route("/admin/users/{id}/edit", get(admin::user_edit))
         .route("/admin/users/{id}", post(admin::user_update))
         .route("/admin/users/{id}/toggle", post(admin::user_toggle))
+        .route("/admin/users/{id}/{decision}", post(admin::user_review))
+        .route("/admin/students/{id}/cr", post(admin::student_toggle_cr))
         .route(
             "/admin/users/{id}/reset-password",
             post(admin::user_reset_password),
@@ -131,7 +141,7 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
         .route("/admin/requests", get(admin::all_requests))
         .route("/admin/reports", get(admin::reports_page))
         .route("/admin/reports/export", get(admin::reports_export))
-        .merge(login_post)
+        .merge(limited_posts)
         // Only ./static is served directly; uploads go through an authorized route.
         .nest_service("/static", ServeDir::new("static"))
         .with_state(state)

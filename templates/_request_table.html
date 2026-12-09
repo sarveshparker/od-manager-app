@@ -1,26 +1,22 @@
 {% if requests | length == 0 %}
-  <div class="text-center text-muted py-5 border rounded bg-light">{{ empty_text }}</div>
+  <div class="empty">{{ empty_text }}</div>
 {% else %}
-<div class="table-responsive">
-<table class="table table-hover align-middle">
-  <thead><tr>
-    <th>#</th>
-    {% if show_student %}<th>Student</th>{% endif %}
-    <th>Type</th><th>Event</th><th>Dates</th><th>Status</th><th></th>
-  </tr></thead>
-  <tbody>
+<div class="work-grid">
   {% for r in requests %}
-    <tr>
-      <td>{{ r.id }}</td>
-      {% if show_student %}<td>{{ r.student_name }}<br><small class="text-muted">{{ r.roll_no }} · {{ r.department_name }}</small></td>{% endif %}
-      <td>{{ r.od_type }}</td>
-      <td>{{ r.event_name }}</td>
-      <td>{{ r.from_date }} → {{ r.to_date }}<br><small class="text-muted">{{ r.days }} day(s)</small></td>
-      <td><span class="badge text-bg-{{ r.badge }} badge-status">{{ r.status_label }}</span></td>
-      <td><a class="btn btn-sm btn-outline-primary" href="/requests/{{ r.id }}">View</a></td>
-    </tr>
+  <article class="work-card">
+    <a class="tile tile-{{ r.type_key }}" href="/requests/{{ r.id }}">
+      <span class="pill pill-{{ r.status }}">{{ r.status_label }}</span>
+      <span>
+        <span class="tile-type">{{ r.od_type }}</span><br>
+        <span class="tile-meta">{{ r.from_date }} → {{ r.to_date }} · {{ r.days }} day(s)</span>
+      </span>
+    </a>
+    <div class="caption">
+      <a href="/requests/{{ r.id }}">#{{ r.id }} {% if r.event_name %}{{ r.event_name }}{% else %}OD request{% endif %}</a>
+      <a class="go" href="/requests/{{ r.id }}">View request</a>
+      {% if show_student %}<span class="sub">{{ r.student_name }} · {{ r.roll_no }} · {{ r.department_name }}</span>{% endif %}
+    </div>
+  </article>
   {% endfor %}
-  </tbody>
-</table>
 </div>
 {% endif %}

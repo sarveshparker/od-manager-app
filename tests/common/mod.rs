@@ -19,12 +19,23 @@ impl TestApp {
     }
 
     pub async fn with(tweak: impl FnOnce(&mut Config)) -> Self {
+        Self::build(true, tweak).await
+    }
+
+    /// No accounts at all, like a fresh installation.
+    pub async fn empty() -> Self {
+        Self::build(false, |_| {}).await
+    }
+
+    async fn build(with_demo: bool, tweak: impl FnOnce(&mut Config)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let mut config = Config::for_test(&dir.path().join("test.db"), dir.path().join("uploads"));
         config.login_burst = 1000;
         tweak(&mut config);
         let state = app::build_state(config).await.unwrap();
-        seed::run(&state.pool).await.unwrap();
+        if with_demo {
+            seed::run(&state.pool).await.unwrap();
+        }
         let router = app::build_router(state.clone()).await.unwrap();
         TestApp {
             router,

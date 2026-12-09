@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}User{% endblock title %}
+{% block heading %}User <span class="dim">account</span>{% endblock heading %}
 {% block content %}
-<h1 class="h3 mb-3">{% if editing %}Edit user{% else %}New staff user{% endif %}</h1>
-<form method="post" action="{% if editing %}/admin/users/{{ editing[0] }}{% else %}/admin/users{% endif %}" class="card card-body shadow-sm mb-4">
+<form method="post" action="{% if editing %}/admin/users/{{ editing[0] }}{% else %}/admin/users{% endif %}" class="panel mb-4">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="row g-3">
     <div class="col-md-6"><label class="form-label">Name</label><input class="form-control" name="name" value="{{ form.name }}" required maxlength="100"></div>
@@ -21,7 +21,7 @@
   <div class="mt-3"><button class="btn btn-primary" type="submit">Save</button> <a class="btn btn-link" href="/admin/users">Back</a></div>
 </form>
 {% if editing %}
-<form method="post" action="/admin/users/{{ editing[0] }}/reset-password" class="card card-body">
+<form method="post" action="/admin/users/{{ editing[0] }}/reset-password" class="panel">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <h2 class="h5">Reset password</h2>
   <div class="input-group">

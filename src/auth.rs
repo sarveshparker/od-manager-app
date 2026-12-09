@@ -4,8 +4,8 @@ use axum::middleware::Next;
 use axum::response::Response;
 use tower_sessions::Session;
 
-use crate::domain::Role;
 use crate::domain::access::Actor;
+use crate::domain::{AccountStatus, Role};
 use crate::errors::{AppError, AppResult};
 use crate::models::User;
 use crate::repositories::users;
@@ -195,7 +195,9 @@ impl FromRequestParts<AppState> for CurrentUser {
             .await?
             .ok_or(AppError::Unauthenticated)?;
         match users::find_by_id(&state.pool, id).await? {
-            Some(u) if u.is_active => Ok(CurrentUser(u)),
+            Some(u) if u.is_active && u.approval_status == AccountStatus::Approved => {
+                Ok(CurrentUser(u))
+            }
             _ => {
                 session.flush().await?;
                 Err(AppError::Unauthenticated)

@@ -1,14 +1,15 @@
 use sqlx::{FromRow, SqlitePool};
 
-use crate::domain::Role;
+use crate::domain::{AccountStatus, Role};
 use crate::models::Student;
 
 macro_rules! cols {
     () => {
-        "id, user_id, roll_no, department_id, year, section, advisor_user_id"
+        "id, user_id, roll_no, department_id, year, section, advisor_user_id, is_cr"
     };
 }
 
+#[derive(Default)]
 pub struct NewStudent<'a> {
     pub name: &'a str,
     pub email: &'a str,
@@ -18,6 +19,8 @@ pub struct NewStudent<'a> {
     pub year: i64,
     pub section: &'a str,
     pub advisor_user_id: Option<i64>,
+    pub is_cr: bool,
+    pub status: AccountStatus,
 }
 
 /// Creates the user row and the student row atomically. Returns (user_id, student_id).
@@ -27,18 +30,21 @@ pub async fn create_with_user(
 ) -> Result<(i64, i64), sqlx::Error> {
     let mut tx = pool.begin().await?;
     let user_id = sqlx::query(
-        "INSERT INTO users (name, email, password_hash, role, department_id) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO users (name, email, password_hash, role, department_id, approval_status) \
+         VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(s.name)
     .bind(s.email.to_lowercase())
     .bind(s.password_hash)
     .bind(Role::Student)
     .bind(s.department_id)
+    .bind(s.status)
     .execute(&mut *tx)
     .await?
     .last_insert_rowid();
     let student_id = sqlx::query(
-        "INSERT INTO students (user_id, roll_no, department_id, year, section, advisor_user_id) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO students (user_id, roll_no, department_id, year, section, advisor_user_id, is_cr) \
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(user_id)
     .bind(s.roll_no)
@@ -46,6 +52,7 @@ pub async fn create_with_user(
     .bind(s.year)
     .bind(s.section)
     .bind(s.advisor_user_id)
+    .bind(s.is_cr)
     .execute(&mut *tx)
     .await?
     .last_insert_rowid();
@@ -89,12 +96,13 @@ pub struct StudentRow {
     pub section: String,
     pub advisor_user_id: Option<i64>,
     pub advisor_name: Option<String>,
+    pub is_cr: bool,
 }
 
 pub async fn list(pool: &SqlitePool) -> Result<Vec<StudentRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT s.id, s.user_id, u.name, u.email, u.is_active, s.roll_no, s.department_id, \
-                d.name AS department_name, s.year, s.section, s.advisor_user_id, a.name AS advisor_name \
+                d.name AS department_name, s.year, s.section, s.advisor_user_id, a.name AS advisor_name, s.is_cr \
          FROM students s \
          JOIN users u ON u.id = s.user_id \
          JOIN departments d ON d.id = s.department_id \
@@ -132,5 +140,14 @@ pub async fn update(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    Ok(r.rows_affected())
+}
+
+pub async fn set_cr(pool: &SqlitePool, id: i64, is_cr: bool) -> Result<u64, sqlx::Error> {
+    let r = sqlx::query("UPDATE students SET is_cr = ? WHERE id = ?")
+        .bind(is_cr)
+        .bind(id)
+        .execute(pool)
+        .await?;
     Ok(r.rows_affected())
 }

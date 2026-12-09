@@ -9,6 +9,7 @@ use tower_sessions::Session;
 
 use super::home_for;
 use crate::auth::{self, CurrentUser, password};
+use crate::domain::AccountStatus;
 use crate::errors::AppResult;
 use crate::repositories::users;
 use crate::state::AppState;
@@ -21,6 +22,9 @@ pub async fn login_form(
 ) -> AppResult<Response> {
     if let Some(u) = user {
         return Ok(Redirect::to(home_for(u.0.role)).into_response());
+    }
+    if users::count(&state.pool).await? == 0 {
+        return Ok(Redirect::to("/setup").into_response());
     }
     let mut ctx = base_context(&session, None).await?;
     ctx.insert("email", "");
@@ -52,6 +56,23 @@ pub async fn login_submit(
             false
         }
     };
+    // Only reveal the account state once the password was correct.
+    let blocked = match &user {
+        Some(u) if ok => match u.approval_status {
+            AccountStatus::Pending => Some("Your account is waiting for admin approval."),
+            AccountStatus::Rejected => {
+                Some("Your registration was not approved. Contact the admin.")
+            }
+            AccountStatus::Approved => None,
+        },
+        _ => None,
+    };
+    if let Some(msg) = blocked {
+        let mut ctx = base_context(&session, None).await?;
+        ctx.insert("email", form.email.trim());
+        ctx.insert("errors", &[msg]);
+        return Ok((StatusCode::FORBIDDEN, render(&state, "login.html", &ctx)?).into_response());
+    }
     match user {
         Some(u) if ok => {
             auth::login_session(&session, u.id).await?;

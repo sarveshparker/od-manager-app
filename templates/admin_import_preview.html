@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Import preview{% endblock title %}
+{% block heading %}Import <span class="dim">preview</span>{% endblock heading %}
 {% block content %}
-<h1 class="h3 mb-3">Import preview</h1>
 <p><span class="badge text-bg-success">{{ valid_count }} valid</span> <span class="badge text-bg-danger">{{ invalid_count }} with errors</span></p>
 {% if rows | length > 0 %}
 <table class="table table-sm align-middle">

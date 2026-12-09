@@ -13,9 +13,29 @@ Requires a stable Rust toolchain (<https://rustup.rs>).
 
 ```bash
 cp .env.example .env        # adjust if needed; .env is git-ignored
-cargo run --bin seed        # creates ./data/od.db, runs migrations, inserts demo data
-cargo run                   # http://127.0.0.1:3000
+cargo run                   # http://127.0.0.1:3000 (creates ./data/od.db and applies migrations)
 ```
+
+There are **no built-in accounts**. On a fresh database every page redirects to **/setup**, where you create
+the first admin with your own email and password. Do this immediately after the first start: whoever opens
+`/setup` first becomes the admin. The page disappears once any account exists.
+
+### Accounts
+
+* **Admin**: created on `/setup`. Then add departments (Admin → Departments).
+* **HODs, professors (class advisors) and class representatives** register themselves at **/register** with
+  their own email and a password. Their account stays *pending* until an admin approves it under
+  Admin → Users → "Waiting for approval" (approving an HOD also fills an empty HOD seat of the department).
+  Admins are emailed when someone registers (logged if SMTP is not configured).
+* **Students**: created by the admin (Students → New student, or CSV import).
+* An admin can make any student a class representative (Students → Make CR).
+
+### Class representative
+
+A CR is a student account that also has a **Class queue**: requests of classmates (same department, year and
+section) that are waiting for the advisor. The CR can *recommend* or *not recommend* with a comment. This is
+advice shown to the advisor; it does not change the request status, and the advisor and HOD still decide.
+CRs cannot recommend their own requests.
 
 ### Environment variables (`.env`)
 
@@ -30,8 +50,8 @@ cargo run                   # http://127.0.0.1:3000
 
 ### Migrations
 
-Versioned SQL files live in `./migrations` and are applied automatically on server start and by the seed
-binary (`sqlx::migrate!`). To apply them without starting the server, run `cargo run --bin seed`.
+Versioned SQL files live in `./migrations` and are applied automatically on server start (`sqlx::migrate!`).
+`cargo run --bin seed` applies them without starting the server.
 
 ### Tests and quality checks
 
@@ -41,19 +61,12 @@ cargo fmt
 cargo clippy --all-targets -- -D warnings
 ```
 
-## Test accounts (created by `cargo run --bin seed`)
+### Demo data (optional, for throwaway local testing only)
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@college.test` | `Admin@123` |
-| HOD, Computer Science | `hod.cse@college.test` | `Staff@123` |
-| HOD, Electronics | `hod.ece@college.test` | `Staff@123` |
-| Advisor, Computer Science | `advisor.cse@college.test` | `Staff@123` |
-| Advisor, Electronics | `advisor.ece@college.test` | `Staff@123` |
-| Students 1–5 (CSE, advisor.cse) | `student1@college.test` … `student5@college.test` | `Student@123` |
-| Students 6–10 (ECE, advisor.ece) | `student6@college.test` … `student10@college.test` | `Student@123` |
-
-These are demo credentials only. Do not seed a production database.
+`cargo run --bin seed -- --demo` creates demo accounts (admin `admin@college.test` / `Admin@123`, HODs and
+advisors `hod.cse@`, `hod.ece@`, `advisor.cse@`, `advisor.ece@college.test` / `Staff@123`, students
+`student1@`…`student10@college.test` / `Student@123`). The integration tests use the same data. Never use it on a
+real installation.
 
 ## CSV student import
 
@@ -67,10 +80,10 @@ on confirmation. A random initial password is generated per student and shown on
 src/domain        business rules, no web/DB deps (dates, overlap, 10-day limit, documents, transitions, access)
 src/models.rs     row types, enums stored as TEXT
 src/repositories  parameterized SQLx queries (+ transactional decide/create)
-src/handlers      thin axum handlers per role
+src/handlers      thin axum handlers per role (register, cr, student, approver, admin)
 src/auth.rs       argon2, session user extractor, CSRF middleware, flash messages
 src/templates.rs  Tera setup (templates/ are embedded in the binary; .html is auto-escaped)
-src/seed.rs       demo data, used by src/bin/seed.rs
+src/seed.rs       optional demo data (seed --demo) and test fixtures
 migrations/       numbered SQLx migrations
 tests/            integration tests
 ```

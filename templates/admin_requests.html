@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}All requests{% endblock title %}
+{% block heading %}All <span class="dim">requests</span>{% endblock heading %}
 {% block content %}
-<h1 class="h3 mb-3">All OD requests</h1>
 <form method="get" action="/admin/requests" class="row g-2 mb-3">
   <div class="col-md-2"><select class="form-select" name="status"><option value="">Any status</option>
     {% for s in statuses %}<option value="{{ s.value }}" {% if s.value == q.status %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></div>

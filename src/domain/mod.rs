@@ -3,7 +3,7 @@ pub mod access;
 pub mod rules;
 pub mod types;
 
-pub use types::{ApprovalAction, OdType, Role, Status};
+pub use types::{AccountStatus, ApprovalAction, OdType, Role, Status, Verdict};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DomainError {

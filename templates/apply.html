@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Apply for OD{% endblock title %}
+{% block heading %}Apply <span class="dim">for OD</span>{% endblock heading %}
+{% block side_note %}<p class="side-note">Maximum 10 days. Proof is required for Competition, Workshop and Placement. Dates cannot overlap another active request.</p>{% endblock side_note %}
 {% block content %}
-<h1 class="h3 mb-3">Apply for On-Duty</h1>
-<form method="post" action="/student/apply?csrf_token={{ csrf_token }}" enctype="multipart/form-data" class="card card-body shadow-sm">
+<form method="post" action="/student/apply?csrf_token={{ csrf_token }}" enctype="multipart/form-data" class="panel">
   <div class="row g-3">
     <div class="col-md-4">
       <label class="form-label" for="od_type">OD type</label>
@@ -16,24 +17,15 @@
       <label class="form-label" for="event_name">Event name <span class="text-muted">(optional)</span></label>
       <input class="form-control" id="event_name" name="event_name" maxlength="200" value="{{ form.event_name }}">
     </div>
-    <div class="col-md-3">
-      <label class="form-label" for="from_date">From</label>
-      <input class="form-control" type="date" id="from_date" name="from_date" min="{{ today }}" value="{{ form.from_date }}" required>
-    </div>
-    <div class="col-md-3">
-      <label class="form-label" for="to_date">To</label>
-      <input class="form-control" type="date" id="to_date" name="to_date" min="{{ today }}" value="{{ form.to_date }}" required>
-    </div>
-    <div class="col-md-6">
-      <label class="form-label" for="document">Proof document <span class="text-muted">(PDF, JPG or PNG, max 5 MB)</span></label>
-      <input class="form-control" type="file" id="document" name="document" accept=".pdf,.jpg,.jpeg,.png">
-    </div>
-    <div class="col-12">
-      <label class="form-label" for="reason">Reason</label>
-      <textarea class="form-control" id="reason" name="reason" rows="3" maxlength="1000" required>{{ form.reason }}</textarea>
-    </div>
+    <div class="col-md-3"><label class="form-label" for="from_date">From</label>
+      <input class="form-control" type="date" id="from_date" name="from_date" min="{{ today }}" value="{{ form.from_date }}" required></div>
+    <div class="col-md-3"><label class="form-label" for="to_date">To</label>
+      <input class="form-control" type="date" id="to_date" name="to_date" min="{{ today }}" value="{{ form.to_date }}" required></div>
+    <div class="col-md-6"><label class="form-label" for="document">Proof <span class="text-muted">(PDF, JPG, PNG · max 5 MB)</span></label>
+      <input class="form-control" type="file" id="document" name="document" accept=".pdf,.jpg,.jpeg,.png"></div>
+    <div class="col-12"><label class="form-label" for="reason">Reason</label>
+      <textarea class="form-control" id="reason" name="reason" rows="3" maxlength="1000" required>{{ form.reason }}</textarea></div>
   </div>
-  <p class="text-muted small mt-3 mb-0">Maximum 10 days. Proof is required for Competition, Workshop and Placement. Dates cannot overlap another active request.</p>
-  <div class="mt-3"><button class="btn btn-primary" type="submit">Submit request</button> <a class="btn btn-link" href="/student">Cancel</a></div>
+  <div class="mt-4"><button class="btn btn-primary" type="submit">Submit request</button> <a class="btn btn-link" href="/student">Cancel</a></div>
 </form>
 {% endblock content %}

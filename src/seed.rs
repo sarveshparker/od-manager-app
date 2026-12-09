@@ -94,6 +94,7 @@ pub async fn run(pool: &SqlitePool) -> Result<bool, Box<dyn std::error::Error>> 
                 year: 3,
                 section: "A",
                 advisor_user_id: Some(advisor),
+                ..Default::default()
             },
         )
         .await?;

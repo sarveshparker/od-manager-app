@@ -1,25 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock title %}
+{% block heading %}Log in{% endblock heading %}
+{% block side_note %}<p class="side-note">On-duty permissions for students, advisors and HODs.</p>{% endblock side_note %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-5">
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h1 class="h4 mb-3">Log in</h1>
-        <form method="post" action="/login">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <div class="mb-3">
-            <label class="form-label" for="email">Email</label>
-            <input class="form-control" id="email" name="email" type="email" value="{{ email }}" required autofocus>
-          </div>
-          <div class="mb-3">
-            <label class="form-label" for="password">Password</label>
-            <input class="form-control" id="password" name="password" type="password" required>
-          </div>
-          <button class="btn btn-primary w-100" type="submit">Log in</button>
-        </form>
-      </div>
-    </div>
-  </div>
+<div class="auth-wrap">
+  <p class="auth-lead">Welcome back.<br><span class="text-muted">Sign in to continue.</span></p>
+  <form method="post" action="/login" class="panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="mb-3"><label class="form-label" for="email">Email</label>
+      <input class="form-control" id="email" name="email" type="email" value="{{ email }}" required autofocus></div>
+    <div class="mb-3"><label class="form-label" for="password">Password</label>
+      <input class="form-control" id="password" name="password" type="password" required></div>
+    <button class="btn btn-primary" type="submit">Log in</button>
+    <a class="btn btn-link" href="/register">Create an account</a>
+  </form>
 </div>
 {% endblock content %}

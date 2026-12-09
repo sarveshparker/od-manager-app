@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Student{% endblock title %}
+{% block heading %}Student{% endblock heading %}
 {% block content %}
-<h1 class="h3 mb-3">{% if editing %}Edit student{% else %}New student{% endif %}</h1>
-<form method="post" action="{% if editing %}/admin/students/{{ editing }}{% else %}/admin/students{% endif %}" class="card card-body shadow-sm">
+<form method="post" action="{% if editing %}/admin/students/{{ editing }}{% else %}/admin/students{% endif %}" class="panel">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="row g-3">
     {% if editing %}

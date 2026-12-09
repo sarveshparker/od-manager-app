@@ -99,6 +99,28 @@ pub async fn pending_for_hod(
     .await
 }
 
+pub async fn pending_for_class(
+    pool: &SqlitePool,
+    department_id: i64,
+    year: i64,
+    section: &str,
+    exclude_user_id: i64,
+) -> Result<Vec<RequestView>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        view_cols!(),
+        view_from!(),
+        " WHERE r.status = 'pending_advisor' AND s.department_id = ? AND s.year = ? \
+          AND s.section = ? AND s.user_id != ? ORDER BY r.from_date, r.id"
+    ))
+    .bind(department_id)
+    .bind(year)
+    .bind(section)
+    .bind(exclude_user_id)
+    .fetch_all(pool)
+    .await
+}
+
 #[derive(Debug, FromRow)]
 pub struct DecisionRow {
     #[sqlx(flatten)]

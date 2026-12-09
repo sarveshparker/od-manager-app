@@ -1,24 +1,30 @@
 {% extends "base.html" %}
 {% block title %}Students{% endblock title %}
+{% block heading %}Students{% endblock heading %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Students</h1>
-  <div><a class="btn btn-outline-primary" href="/admin/students/import">Import CSV</a> <a class="btn btn-primary" href="/admin/students/new">New student</a></div>
+<div class="d-flex justify-content-end gap-2 mb-3">
+  <a class="btn btn-outline-primary" href="/admin/students/import">Import CSV</a>
+  <a class="btn btn-primary" href="/admin/students/new">New student</a>
 </div>
 {% if students | length == 0 %}
-  <div class="text-center text-muted py-5 border rounded bg-light">No students yet. Add one or import a CSV file.</div>
+  <div class="empty">No students yet. Add one or import a CSV file.</div>
 {% else %}
-<table class="table table-hover align-middle">
+<div class="table-responsive"><table class="table table-hover align-middle">
   <thead><tr><th>Roll no</th><th>Name</th><th>Email</th><th>Department</th><th>Year</th><th>Sec</th><th>Advisor</th><th></th></tr></thead>
   <tbody>
   {% for s in students %}
     <tr>
-      <td>{{ s.roll_no }}</td><td>{{ s.name }}{% if not s.is_active %} <span class="badge text-bg-secondary">Inactive</span>{% endif %}</td><td>{{ s.email }}</td>
-      <td>{{ s.department_name }}</td><td>{{ s.year }}</td><td>{{ s.section }}</td><td>{{ s.advisor_name }}</td>
-      <td><a class="btn btn-sm btn-outline-primary" href="/admin/students/{{ s.id }}/edit">Edit</a></td>
+      <td>{{ s.roll_no }}</td>
+      <td>{{ s.name }}{% if s.is_cr %} <span class="badge text-bg-primary">CR</span>{% endif %}{% if not s.is_active %} <span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+      <td>{{ s.email }}</td><td>{{ s.department_name }}</td><td>{{ s.year }}</td><td>{{ s.section }}</td><td>{{ s.advisor_name }}</td>
+      <td class="text-end">
+        <a class="btn btn-sm btn-outline-primary" href="/admin/students/{{ s.id }}/edit">Edit</a>
+        <form method="post" action="/admin/students/{{ s.id }}/cr" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline-secondary" type="submit">{% if s.is_cr %}Remove CR{% else %}Make CR{% endif %}</button></form>
+      </td>
     </tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endif %}
 {% endblock content %}

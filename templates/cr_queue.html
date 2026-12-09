@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Class queue{% endblock title %}
+{% block heading %}Class <span class="dim">queue</span>{% endblock heading %}
+{% block side_note %}<p class="side-note">Classmates' requests waiting for the advisor. Your recommendation is advice only; the advisor still decides.</p>{% endblock side_note %}
+{% block content %}
+{% if items | length == 0 %}
+  <div class="empty">No classmate requests are waiting right now.</div>
+{% else %}
+<div class="work-grid">
+  {% for r in items %}
+  <article class="work-card">
+    <a class="tile tile-{{ r.type_key }}" href="/requests/{{ r.id }}">
+      <span class="pill pill-{{ r.status }}">{{ r.status_label }}</span>
+      <span><span class="tile-type">{{ r.od_type }}</span><br><span class="tile-meta">{{ r.from_date }} → {{ r.to_date }} · {{ r.days }} day(s)</span></span>
+    </a>
+    <div class="caption">
+      <a href="/requests/{{ r.id }}">#{{ r.id }} · {{ r.student_name }}{% if r.event_name %} — {{ r.event_name }}{% endif %}</a>
+      <a class="go" href="/requests/{{ r.id }}">Details</a>
+      <span class="sub">{{ r.reason }}</span>
+    </div>
+    {% for c in r.recs %}<div class="small mt-1"><span class="badge text-bg-{% if c.positive %}success{% else %}danger{% endif %}">{{ c.verdict }}</span> {{ c.cr_name }}{% if c.comment %} — {{ c.comment }}{% endif %}</div>{% endfor %}
+    <form method="post" action="/cr/{{ r.id }}/recommend" class="mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="input-group">
+        <input class="form-control" name="comment" maxlength="500" placeholder="Comment (required if not recommending)">
+        <button class="btn btn-primary" name="verdict" value="recommend" type="submit">Recommend</button>
+        <button class="btn btn-outline-secondary" name="verdict" value="not_recommend" type="submit">Don't recommend</button>
+      </div>
+    </form>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock content %}

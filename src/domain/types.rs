@@ -64,6 +64,24 @@ text_enum!(ApprovalAction {
     Cancel => "cancel", "Cancelled";
 });
 
+text_enum!(AccountStatus {
+    Pending => "pending", "Awaiting approval";
+    Approved => "approved", "Approved";
+    Rejected => "rejected", "Rejected";
+});
+
+text_enum!(Verdict {
+    Recommend => "recommend", "Recommended";
+    NotRecommend => "not_recommend", "Not recommended";
+});
+
+#[allow(clippy::derivable_impls)] // enum is macro-generated
+impl Default for AccountStatus {
+    fn default() -> Self {
+        AccountStatus::Approved
+    }
+}
+
 impl Status {
     /// Active means it still occupies the student's dates.
     pub fn is_active(&self) -> bool {

@@ -1,25 +1,23 @@
 {% extends "base.html" %}
 {% block title %}My decisions{% endblock title %}
+{% block heading %}My <span class="dim">decisions</span>{% endblock heading %}
 {% block content %}
-<h1 class="h3 mb-3">My decisions</h1>
 {% if rows | length == 0 %}
-  <div class="text-center text-muted py-5 border rounded bg-light">You have not decided on any requests yet.</div>
+  <div class="empty">You have not decided on any requests yet.</div>
 {% else %}
-<table class="table table-hover">
+<div class="table-responsive"><table class="table table-hover align-middle">
   <thead><tr><th>#</th><th>Student</th><th>Type</th><th>Dates</th><th>Decision</th><th>Comment</th><th>When</th></tr></thead>
   <tbody>
   {% for r in rows %}
     <tr>
       <td><a href="/requests/{{ r.id }}">{{ r.id }}</a></td>
       <td>{{ r.student_name }}<br><small class="text-muted">{{ r.roll_no }}</small></td>
-      <td>{{ r.od_type }}</td>
-      <td>{{ r.from_date }} → {{ r.to_date }}</td>
+      <td>{{ r.od_type }}</td><td>{{ r.from_date }} → {{ r.to_date }}</td>
       <td><span class="badge text-bg-{{ r.decision_badge }}">{{ r.decision }}</span></td>
-      <td>{{ r.comment }}</td>
-      <td>{{ r.decided_at }}</td>
+      <td>{{ r.comment }}</td><td>{{ r.decided_at }}</td>
     </tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endif %}
 {% endblock content %}
