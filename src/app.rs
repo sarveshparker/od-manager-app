@@ -159,7 +159,7 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
         .route("/admin/reports/export", get(admin::reports_export))
         .merge(limited_posts)
         // Only ./static is served directly; uploads go through an authorized route.
-        .nest_service("/static", ServeDir::new("static"))
+        .nest_service("/static", ServeDir::new("public/static"))
         .with_state(state)
         .layer(middleware::from_fn(csrf::guard))
         .layer(session_layer)

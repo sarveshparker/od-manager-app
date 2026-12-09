@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && useradd --system --home /app app && mkdir -p /app /data && chown app /data
 WORKDIR /app
 COPY --from=build /src/target/release/od_manager /app/od_manager
-COPY static ./static
+COPY public ./public
 USER app
 ENV DATABASE_URL=sqlite:///data/od.db UPLOAD_DIR=/data/uploads PRODUCTION=true
 EXPOSE 10000

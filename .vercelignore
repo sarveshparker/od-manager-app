@@ -1,0 +1,6 @@
+target/**
+!target/release
+data
+uploads
+tests
+.env
