@@ -1,5 +1,5 @@
 use chrono::NaiveDate;
-use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
+use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
 
 use crate::domain::access::{self, Actor, RequestScope};
 use crate::domain::{ApprovalAction, DomainError, OdType, Role, Status, rules};
@@ -32,12 +32,12 @@ pub fn scope_of(v: &RequestView) -> RequestScope {
     }
 }
 
-pub async fn find_view(pool: &SqlitePool, id: i64) -> Result<Option<RequestView>, sqlx::Error> {
+pub async fn find_view(pool: &PgPool, id: i64) -> Result<Option<RequestView>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         view_cols!(),
         view_from!(),
-        " WHERE r.id = ?"
+        " WHERE r.id = $1"
     ))
     .bind(id)
     .fetch_optional(pool)
@@ -45,14 +45,14 @@ pub async fn find_view(pool: &SqlitePool, id: i64) -> Result<Option<RequestView>
 }
 
 pub async fn list_for_student(
-    pool: &SqlitePool,
+    pool: &PgPool,
     student_id: i64,
 ) -> Result<Vec<RequestView>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         view_cols!(),
         view_from!(),
-        " WHERE r.student_id = ? ORDER BY r.id DESC"
+        " WHERE r.student_id = $1 ORDER BY r.id DESC"
     ))
     .bind(student_id)
     .fetch_all(pool)
@@ -60,24 +60,24 @@ pub async fn list_for_student(
 }
 
 pub async fn status_counts_for_student(
-    pool: &SqlitePool,
+    pool: &PgPool,
     student_id: i64,
 ) -> Result<Vec<(Status, i64)>, sqlx::Error> {
-    sqlx::query_as("SELECT status, COUNT(*) FROM od_requests WHERE student_id = ? GROUP BY status")
+    sqlx::query_as("SELECT status, COUNT(*) FROM od_requests WHERE student_id = $1 GROUP BY status")
         .bind(student_id)
         .fetch_all(pool)
         .await
 }
 
 pub async fn pending_for_advisor(
-    pool: &SqlitePool,
+    pool: &PgPool,
     advisor_user_id: i64,
 ) -> Result<Vec<RequestView>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         view_cols!(),
         view_from!(),
-        " WHERE r.status = 'pending_advisor' AND s.advisor_user_id = ? ORDER BY r.from_date, r.id"
+        " WHERE r.status = 'pending_advisor' AND s.advisor_user_id = $1 ORDER BY r.from_date, r.id"
     ))
     .bind(advisor_user_id)
     .fetch_all(pool)
@@ -85,14 +85,14 @@ pub async fn pending_for_advisor(
 }
 
 pub async fn pending_for_hod(
-    pool: &SqlitePool,
+    pool: &PgPool,
     hod_user_id: i64,
 ) -> Result<Vec<RequestView>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         view_cols!(),
         view_from!(),
-        " WHERE r.status = 'pending_hod' AND d.hod_user_id = ? ORDER BY r.from_date, r.id"
+        " WHERE r.status = 'pending_hod' AND d.hod_user_id = $1 ORDER BY r.from_date, r.id"
     ))
     .bind(hod_user_id)
     .fetch_all(pool)
@@ -100,7 +100,7 @@ pub async fn pending_for_hod(
 }
 
 pub async fn pending_for_class(
-    pool: &SqlitePool,
+    pool: &PgPool,
     department_id: i64,
     year: i64,
     section: &str,
@@ -110,8 +110,8 @@ pub async fn pending_for_class(
         "SELECT ",
         view_cols!(),
         view_from!(),
-        " WHERE r.status = 'pending_advisor' AND s.department_id = ? AND s.year = ? \
-          AND s.section = ? AND s.user_id != ? ORDER BY r.from_date, r.id"
+        " WHERE r.status = 'pending_advisor' AND s.department_id = $1 AND s.year = $2 \
+          AND s.section = $3 AND s.user_id != $4 ORDER BY r.from_date, r.id"
     ))
     .bind(department_id)
     .bind(year)
@@ -131,7 +131,7 @@ pub struct DecisionRow {
 }
 
 pub async fn history_for_approver(
-    pool: &SqlitePool,
+    pool: &PgPool,
     user_id: i64,
 ) -> Result<Vec<DecisionRow>, sqlx::Error> {
     sqlx::query_as(concat!(
@@ -140,7 +140,7 @@ pub async fn history_for_approver(
         ", a.action AS decision, a.comment AS decision_comment, a.acted_at AS decided_at",
         view_from!(),
         " JOIN approvals a ON a.request_id = r.id \
-          WHERE a.approver_user_id = ? ORDER BY a.id DESC"
+          WHERE a.approver_user_id = $1 ORDER BY a.id DESC"
     ))
     .bind(user_id)
     .fetch_all(pool)
@@ -157,10 +157,10 @@ pub struct Filters {
 }
 
 pub async fn list_filtered(
-    pool: &SqlitePool,
+    pool: &PgPool,
     f: &Filters,
 ) -> Result<Vec<RequestView>, sqlx::Error> {
-    let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(concat!(
+    let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(concat!(
         "SELECT ",
         view_cols!(),
         view_from!(),
@@ -186,12 +186,12 @@ pub async fn list_filtered(
 }
 
 pub async fn active_ranges(
-    pool: &SqlitePool,
+    pool: &PgPool,
     student_id: i64,
 ) -> Result<Vec<(NaiveDate, NaiveDate)>, sqlx::Error> {
     sqlx::query_as(
         "SELECT from_date, to_date FROM od_requests \
-         WHERE student_id = ? AND status NOT IN ('rejected', 'cancelled')",
+         WHERE student_id = $1 AND status NOT IN ('rejected', 'cancelled')",
     )
     .bind(student_id)
     .fetch_all(pool)
@@ -209,21 +209,21 @@ pub struct NewRequest<'a> {
 }
 
 /// Re-checks document and overlap rules inside a transaction, then inserts.
-pub async fn create(pool: &SqlitePool, n: &NewRequest<'_>) -> AppResult<i64> {
+pub async fn create(pool: &PgPool, n: &NewRequest<'_>) -> AppResult<i64> {
     rules::check_document(n.od_type, n.document_path.is_some())?;
     let mut tx = pool.begin().await?;
     let existing: Vec<(NaiveDate, NaiveDate)> = sqlx::query_as(
         "SELECT from_date, to_date FROM od_requests \
-         WHERE student_id = ? AND status NOT IN ('rejected', 'cancelled')",
+         WHERE student_id = $1 AND status NOT IN ('rejected', 'cancelled')",
     )
     .bind(n.student_id)
     .fetch_all(&mut *tx)
     .await?;
     rules::check_no_overlap((n.from_date, n.to_date), &existing)?;
     let init = rules::initial_status();
-    let id = sqlx::query(
+    let id = sqlx::query_scalar::<_, i64>(
         "INSERT INTO od_requests (student_id, od_type, event_name, reason, from_date, to_date, \
-         document_path, status, current_approver_role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         document_path, status, current_approver_role) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
     )
     .bind(n.student_id)
     .bind(n.od_type)
@@ -234,16 +234,15 @@ pub async fn create(pool: &SqlitePool, n: &NewRequest<'_>) -> AppResult<i64> {
     .bind(n.document_path)
     .bind(init.status)
     .bind(init.approver_role)
-    .execute(&mut *tx)
-    .await?
-    .last_insert_rowid();
+    .fetch_one(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(id)
 }
 
 /// Applies approve / reject / cancel. All checks happen here, independent of the UI.
 pub async fn decide(
-    pool: &SqlitePool,
+    pool: &PgPool,
     request_id: i64,
     actor: Actor,
     action: ApprovalAction,
@@ -254,7 +253,7 @@ pub async fn decide(
         "SELECT ",
         view_cols!(),
         view_from!(),
-        " WHERE r.id = ?"
+        " WHERE r.id = $1"
     ))
     .bind(request_id)
     .fetch_optional(&mut *tx)
@@ -275,8 +274,8 @@ pub async fn decide(
     }
     let next = rules::next_status(view.status, actor.role, action, comment)?;
     let updated = sqlx::query(
-        "UPDATE od_requests SET status = ?, current_approver_role = ?, updated_at = datetime('now') \
-         WHERE id = ? AND status = ?",
+        "UPDATE od_requests SET status = $1, current_approver_role = $2, updated_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') \
+         WHERE id = $3 AND status = $4",
     )
     .bind(next.status)
     .bind(next.approver_role)
@@ -288,7 +287,7 @@ pub async fn decide(
         return Err(AppError::BadRequest("request changed concurrently".into()));
     }
     sqlx::query(
-        "INSERT INTO approvals (request_id, approver_user_id, action, comment) VALUES (?, ?, ?, ?)",
+        "INSERT INTO approvals (request_id, approver_user_id, action, comment) VALUES ($1, $2, $3, $4)",
     )
     .bind(request_id)
     .bind(actor.user_id)
@@ -305,7 +304,7 @@ pub async fn decide(
 
 /// Email addresses of whoever should act next (advisor or HOD) for notifications.
 pub async fn approver_email(
-    pool: &SqlitePool,
+    pool: &PgPool,
     v: &RequestView,
     role: Role,
 ) -> Result<Option<String>, sqlx::Error> {
@@ -316,7 +315,7 @@ pub async fn approver_email(
     };
     match uid {
         Some(id) => {
-            sqlx::query_scalar("SELECT email FROM users WHERE id = ?")
+            sqlx::query_scalar("SELECT email FROM users WHERE id = $1")
                 .bind(id)
                 .fetch_optional(pool)
                 .await
@@ -326,10 +325,10 @@ pub async fn approver_email(
 }
 
 pub async fn student_email(
-    pool: &SqlitePool,
+    pool: &PgPool,
     v: &RequestView,
 ) -> Result<Option<String>, sqlx::Error> {
-    sqlx::query_scalar("SELECT email FROM users WHERE id = ?")
+    sqlx::query_scalar("SELECT email FROM users WHERE id = $1")
         .bind(v.student_user_id)
         .fetch_optional(pool)
         .await

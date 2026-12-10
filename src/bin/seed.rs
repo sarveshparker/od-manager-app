@@ -11,7 +11,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pool = db::connect(&config.database_url).await?;
     db::migrate(&pool).await?;
     if !std::env::args().any(|a| a == "--demo") {
-        println!("Database is ready at {}.", config.database_url);
+        println!("Database is ready.");
         println!(
             "No accounts were created. Start the server and open /setup to create the first admin."
         );

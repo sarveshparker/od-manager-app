@@ -8,11 +8,12 @@ RUN cargo build --release --bin od_manager
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --home /app app && mkdir -p /app /data && chown app /data
+    && useradd --system --home /app app && mkdir -p /app
 WORKDIR /app
 COPY --from=build /src/target/release/od_manager /app/od_manager
 COPY public ./public
 USER app
-ENV DATABASE_URL=sqlite:///data/od.db UPLOAD_DIR=/data/uploads PRODUCTION=true
+# Set DATABASE_URL (PostgreSQL / Supabase) when running the container.
+ENV PRODUCTION=true
 EXPOSE 10000
 CMD ["/app/od_manager"]

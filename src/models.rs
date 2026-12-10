@@ -2,33 +2,33 @@ use chrono::NaiveDate;
 use serde::Serialize;
 use sqlx::encode::IsNull;
 use sqlx::error::BoxDynError;
-use sqlx::sqlite::{SqliteTypeInfo, SqliteValueRef};
-use sqlx::{Decode, Encode, FromRow, Sqlite, Type};
+use sqlx::postgres::{PgTypeInfo, PgValueRef};
+use sqlx::{Decode, Encode, FromRow, Postgres, Type};
 
 use crate::domain::{AccountStatus, ApprovalAction, OdType, Role, Status, Verdict};
 
 /// Lets domain enums be stored as TEXT without the domain module knowing about sqlx.
 macro_rules! sqlx_text_enum {
     ($t:ty) => {
-        impl Type<Sqlite> for $t {
-            fn type_info() -> SqliteTypeInfo {
-                <str as Type<Sqlite>>::type_info()
+        impl Type<Postgres> for $t {
+            fn type_info() -> PgTypeInfo {
+                <str as Type<Postgres>>::type_info()
             }
-            fn compatible(ty: &SqliteTypeInfo) -> bool {
-                <str as Type<Sqlite>>::compatible(ty)
+            fn compatible(ty: &PgTypeInfo) -> bool {
+                <str as Type<Postgres>>::compatible(ty)
             }
         }
-        impl Encode<'_, Sqlite> for $t {
+        impl Encode<'_, Postgres> for $t {
             fn encode_by_ref(
                 &self,
-                buf: &mut <Sqlite as sqlx::Database>::ArgumentBuffer,
+                buf: &mut <Postgres as sqlx::Database>::ArgumentBuffer,
             ) -> Result<IsNull, BoxDynError> {
-                <&str as Encode<Sqlite>>::encode_by_ref(&self.as_str(), buf)
+                <&str as Encode<Postgres>>::encode_by_ref(&self.as_str(), buf)
             }
         }
-        impl<'r> Decode<'r, Sqlite> for $t {
-            fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
-                let s = <&str as Decode<Sqlite>>::decode(value)?;
+        impl<'r> Decode<'r, Postgres> for $t {
+            fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+                let s = <&str as Decode<Postgres>>::decode(value)?;
                 s.parse::<$t>().map_err(Into::into)
             }
         }

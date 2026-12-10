@@ -15,7 +15,7 @@ use crate::domain::{DomainError, OdType, Role, Status, rules};
 use crate::errors::{AppError, AppResult};
 use crate::models::Student;
 use crate::repositories::requests::{self, NewRequest};
-use crate::repositories::students;
+use crate::repositories::{documents, students};
 use crate::state::AppState;
 use crate::templates::{base_context, render};
 
@@ -207,12 +207,7 @@ pub async fn apply_submit(
     let stored = match (&upload, ext) {
         (Some((_, bytes)), Some(ext)) => {
             let name = format!("{}.{ext}", random_hex(16));
-            tokio::fs::create_dir_all(&state.config.upload_dir)
-                .await
-                .map_err(AppError::internal)?;
-            tokio::fs::write(state.config.upload_dir.join(&name), bytes)
-                .await
-                .map_err(AppError::internal)?;
+            documents::put(&state.pool, &name, bytes).await?;
             Some(name)
         }
         _ => None,
@@ -259,7 +254,7 @@ pub async fn apply_submit(
         }
         Err(AppError::Domain(e @ (DomainError::Overlap | DomainError::DocumentRequired(_)))) => {
             if let Some(name) = stored {
-                let _ = tokio::fs::remove_file(state.config.upload_dir.join(name)).await;
+                let _ = documents::delete(&state.pool, &name).await;
             }
             render_apply(
                 &state,
@@ -273,7 +268,7 @@ pub async fn apply_submit(
         }
         Err(e) => {
             if let Some(name) = stored {
-                let _ = tokio::fs::remove_file(state.config.upload_dir.join(name)).await;
+                let _ = documents::delete(&state.pool, &name).await;
             }
             Err(e)
         }

@@ -1,4 +1,4 @@
-use sqlx::{FromRow, SqlitePool};
+use sqlx::{FromRow, PgPool};
 
 use crate::domain::{AccountStatus, Role};
 use crate::models::Student;
@@ -25,13 +25,13 @@ pub struct NewStudent<'a> {
 
 /// Creates the user row and the student row atomically. Returns (user_id, student_id).
 pub async fn create_with_user(
-    pool: &SqlitePool,
+    pool: &PgPool,
     s: &NewStudent<'_>,
 ) -> Result<(i64, i64), sqlx::Error> {
     let mut tx = pool.begin().await?;
-    let user_id = sqlx::query(
+    let user_id = sqlx::query_scalar::<_, i64>(
         "INSERT INTO users (name, email, password_hash, role, department_id, approval_status) \
-         VALUES (?, ?, ?, ?, ?, ?)",
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
     )
     .bind(s.name)
     .bind(s.email.to_lowercase())
@@ -39,12 +39,11 @@ pub async fn create_with_user(
     .bind(Role::Student)
     .bind(s.department_id)
     .bind(s.status)
-    .execute(&mut *tx)
-    .await?
-    .last_insert_rowid();
-    let student_id = sqlx::query(
+    .fetch_one(&mut *tx)
+    .await?;
+    let student_id = sqlx::query_scalar::<_, i64>(
         "INSERT INTO students (user_id, roll_no, department_id, year, section, advisor_user_id, is_cr) \
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
     )
     .bind(user_id)
     .bind(s.roll_no)
@@ -53,29 +52,28 @@ pub async fn create_with_user(
     .bind(s.section)
     .bind(s.advisor_user_id)
     .bind(s.is_cr)
-    .execute(&mut *tx)
-    .await?
-    .last_insert_rowid();
+    .fetch_one(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok((user_id, student_id))
 }
 
 pub async fn find_by_user_id(
-    pool: &SqlitePool,
+    pool: &PgPool,
     user_id: i64,
 ) -> Result<Option<Student>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         cols!(),
-        " FROM students WHERE user_id = ?"
+        " FROM students WHERE user_id = $1"
     ))
     .bind(user_id)
     .fetch_optional(pool)
     .await
 }
 
-pub async fn roll_exists(pool: &SqlitePool, roll_no: &str) -> Result<bool, sqlx::Error> {
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM students WHERE roll_no = ?")
+pub async fn roll_exists(pool: &PgPool, roll_no: &str) -> Result<bool, sqlx::Error> {
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM students WHERE roll_no = $1")
         .bind(roll_no)
         .fetch_one(pool)
         .await?;
@@ -99,7 +97,7 @@ pub struct StudentRow {
     pub is_cr: bool,
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<StudentRow>, sqlx::Error> {
+pub async fn list(pool: &PgPool) -> Result<Vec<StudentRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT s.id, s.user_id, u.name, u.email, u.is_active, s.roll_no, s.department_id, \
                 d.name AS department_name, s.year, s.section, s.advisor_user_id, a.name AS advisor_name, s.is_cr \
@@ -114,7 +112,7 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<StudentRow>, sqlx::Error> {
 }
 
 pub async fn update(
-    pool: &SqlitePool,
+    pool: &PgPool,
     id: i64,
     department_id: i64,
     year: i64,
@@ -123,7 +121,7 @@ pub async fn update(
 ) -> Result<u64, sqlx::Error> {
     let mut tx = pool.begin().await?;
     let r = sqlx::query(
-        "UPDATE students SET department_id = ?, year = ?, section = ?, advisor_user_id = ? WHERE id = ?",
+        "UPDATE students SET department_id = $1, year = $2, section = $3, advisor_user_id = $4 WHERE id = $5",
     )
     .bind(department_id)
     .bind(year)
@@ -133,7 +131,7 @@ pub async fn update(
     .execute(&mut *tx)
     .await?;
     sqlx::query(
-        "UPDATE users SET department_id = ? WHERE id = (SELECT user_id FROM students WHERE id = ?)",
+        "UPDATE users SET department_id = $1 WHERE id = (SELECT user_id FROM students WHERE id = $2)",
     )
     .bind(department_id)
     .bind(id)
@@ -143,8 +141,8 @@ pub async fn update(
     Ok(r.rows_affected())
 }
 
-pub async fn set_cr(pool: &SqlitePool, id: i64, is_cr: bool) -> Result<u64, sqlx::Error> {
-    let r = sqlx::query("UPDATE students SET is_cr = ? WHERE id = ?")
+pub async fn set_cr(pool: &PgPool, id: i64, is_cr: bool) -> Result<u64, sqlx::Error> {
+    let r = sqlx::query("UPDATE students SET is_cr = $1 WHERE id = $2")
         .bind(is_cr)
         .bind(id)
         .execute(pool)

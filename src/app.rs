@@ -13,7 +13,7 @@ use tower_governor::key_extractor::KeyExtractor;
 use tower_http::trace::TraceLayer;
 use tower_sessions::cookie::{SameSite, time::Duration};
 use tower_sessions::{Expiry, SessionManagerLayer};
-use tower_sessions_sqlx_store::SqliteStore;
+use tower_sessions_sqlx_store::PostgresStore;
 
 use crate::auth::csrf;
 use crate::config::Config;
@@ -55,7 +55,6 @@ impl KeyExtractor for PeerIpOrLocal {
 pub async fn build_state(config: Config) -> Result<AppState, Box<dyn std::error::Error>> {
     let pool = db::connect(&config.database_url).await?;
     db::migrate(&pool).await?;
-    tokio::fs::create_dir_all(&config.upload_dir).await?;
     Ok(AppState {
         pool,
         tera: Arc::new(templates::build()?),
@@ -65,7 +64,9 @@ pub async fn build_state(config: Config) -> Result<AppState, Box<dyn std::error:
 }
 
 pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error::Error>> {
-    let store = SqliteStore::new(state.pool.clone());
+    let store = PostgresStore::new(state.pool.clone())
+        .with_schema_name(&state.config.session_schema)
+        .map_err(|e| e.to_string())?;
     store.migrate().await?;
     let session_layer = SessionManagerLayer::new(store)
         .with_name("od_session")

@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 #[derive(Debug, Clone)]
 pub struct SmtpConfig {
     pub host: String,
@@ -13,7 +11,8 @@ pub struct SmtpConfig {
 pub struct Config {
     pub database_url: String,
     pub bind_addr: String,
-    pub upload_dir: PathBuf,
+    /// Postgres schema for the session table (tests give each run its own).
+    pub session_schema: String,
     /// Adds the Secure flag to the session cookie.
     pub production: bool,
     pub smtp: Option<SmtpConfig>,
@@ -42,23 +41,19 @@ impl Config {
             password: env_opt("SMTP_PASSWORD"),
             from: env_opt("SMTP_FROM").unwrap_or_else(|| "od-manager@localhost".into()),
         });
-        // Vercel has a read-only filesystem except /tmp (temporary, wiped on cold starts).
         let on_vercel = env_opt("VERCEL").is_some();
         Config {
-            database_url: env_opt("DATABASE_URL").unwrap_or_else(|| {
-                if on_vercel {
-                    "sqlite:///tmp/od.db".into()
-                } else {
-                    "sqlite://./data/od.db".into()
-                }
-            }),
+            // Supabase's Vercel integration sets POSTGRES_URL_NON_POOLING (session pooler, which
+            // supports prepared statements) and POSTGRES_URL (transaction pooler).
+            database_url: env_opt("DATABASE_URL")
+                .or_else(|| env_opt("POSTGRES_URL_NON_POOLING"))
+                .or_else(|| env_opt("POSTGRES_URL"))
+                .unwrap_or_else(|| "postgres://postgres@127.0.0.1:5432/od_manager".into()),
             // Hosts such as Render provide PORT and expect the app to listen on all interfaces.
             bind_addr: env_opt("BIND_ADDR")
                 .or_else(|| env_opt("PORT").map(|p| format!("0.0.0.0:{p}")))
                 .unwrap_or_else(|| "127.0.0.1:3000".into()),
-            upload_dir: env_opt("UPLOAD_DIR")
-                .unwrap_or_else(|| if on_vercel { "/tmp/uploads".into() } else { "./uploads".into() })
-                .into(),
+            session_schema: "tower_sessions".into(),
             production: env_opt("PRODUCTION")
                 .map(|v| v == "true" || v == "1")
                 .unwrap_or(on_vercel),
@@ -68,11 +63,11 @@ impl Config {
         }
     }
 
-    pub fn for_test(db_file: &std::path::Path, upload_dir: PathBuf) -> Self {
+    pub fn for_test(database_url: String, session_schema: String) -> Self {
         Config {
-            database_url: format!("sqlite://{}", db_file.display()),
+            database_url,
             bind_addr: "127.0.0.1:0".into(),
-            upload_dir,
+            session_schema,
             production: false,
             smtp: None,
             login_burst: 5,

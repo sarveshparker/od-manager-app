@@ -3,7 +3,7 @@ use axum::http::StatusCode;
 use common::*;
 
 async fn user_id(app: &TestApp, email: &str) -> i64 {
-    sqlx::query_scalar("SELECT id FROM users WHERE email = ?")
+    sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
         .bind(email)
         .fetch_one(&app.state.pool)
         .await
@@ -460,7 +460,7 @@ async fn class_representative_prechecks_requests() {
         &[("verdict", "recommend"), ("comment", "")],
     )
     .await;
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM recommendations WHERE request_id = ?")
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM recommendations WHERE request_id = $1")
         .bind(own)
         .fetch_one(&app.state.pool)
         .await
@@ -478,7 +478,7 @@ async fn class_representative_prechecks_requests() {
         &[("verdict", "not_recommend"), ("comment", "late")],
     )
     .await;
-    let v: String = sqlx::query_scalar("SELECT verdict FROM recommendations WHERE request_id = ?")
+    let v: String = sqlx::query_scalar("SELECT verdict FROM recommendations WHERE request_id = $1")
         .bind(id)
         .fetch_one(&app.state.pool)
         .await

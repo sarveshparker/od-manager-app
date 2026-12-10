@@ -1,4 +1,4 @@
-use sqlx::SqlitePool;
+use sqlx::PgPool;
 
 use crate::domain::{AccountStatus, Role};
 use crate::models::User;
@@ -6,12 +6,12 @@ use crate::models::User;
 macro_rules! cols {
     () => {
         "id, name, email, password_hash, role, department_id, is_active, created_at, approval_status, \
-         (SELECT COALESCE(MAX(is_cr), 0) FROM students WHERE students.user_id = users.id) AS is_cr"
+         COALESCE((SELECT bool_or(is_cr) FROM students WHERE students.user_id = users.id), FALSE) AS is_cr"
     };
 }
 
 pub async fn create(
-    pool: &SqlitePool,
+    pool: &PgPool,
     name: &str,
     email: &str,
     password_hash: &str,
@@ -31,7 +31,7 @@ pub async fn create(
 }
 
 pub async fn create_with_status(
-    pool: &SqlitePool,
+    pool: &PgPool,
     name: &str,
     email: &str,
     password_hash: &str,
@@ -39,9 +39,9 @@ pub async fn create_with_status(
     department_id: Option<i64>,
     status: AccountStatus,
 ) -> Result<i64, sqlx::Error> {
-    let r = sqlx::query(
+    let r = sqlx::query_scalar::<_, i64>(
         "INSERT INTO users (name, email, password_hash, role, department_id, approval_status) \
-         VALUES (?, ?, ?, ?, ?, ?)",
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
     )
     .bind(name)
     .bind(email.to_lowercase())
@@ -49,26 +49,26 @@ pub async fn create_with_status(
     .bind(role)
     .bind(department_id)
     .bind(status)
-    .execute(pool)
+    .fetch_one(pool)
     .await?;
-    Ok(r.last_insert_rowid())
+    Ok(r)
 }
 
-pub async fn find_by_id(pool: &SqlitePool, id: i64) -> Result<Option<User>, sqlx::Error> {
-    sqlx::query_as(concat!("SELECT ", cols!(), " FROM users WHERE id = ?"))
+pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<User>, sqlx::Error> {
+    sqlx::query_as(concat!("SELECT ", cols!(), " FROM users WHERE id = $1"))
         .bind(id)
         .fetch_optional(pool)
         .await
 }
 
-pub async fn find_by_email(pool: &SqlitePool, email: &str) -> Result<Option<User>, sqlx::Error> {
-    sqlx::query_as(concat!("SELECT ", cols!(), " FROM users WHERE email = ?"))
+pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<User>, sqlx::Error> {
+    sqlx::query_as(concat!("SELECT ", cols!(), " FROM users WHERE email = $1"))
         .bind(email.trim().to_lowercase())
         .fetch_optional(pool)
         .await
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<User>, sqlx::Error> {
+pub async fn list(pool: &PgPool) -> Result<Vec<User>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         cols!(),
@@ -78,11 +78,11 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<User>, sqlx::Error> {
     .await
 }
 
-pub async fn list_by_role(pool: &SqlitePool, role: Role) -> Result<Vec<User>, sqlx::Error> {
+pub async fn list_by_role(pool: &PgPool, role: Role) -> Result<Vec<User>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         cols!(),
-        " FROM users WHERE role = ? AND is_active = 1 ORDER BY name"
+        " FROM users WHERE role = $1 AND is_active ORDER BY name"
     ))
     .bind(role)
     .fetch_all(pool)
@@ -90,7 +90,7 @@ pub async fn list_by_role(pool: &SqlitePool, role: Role) -> Result<Vec<User>, sq
 }
 
 pub async fn update(
-    pool: &SqlitePool,
+    pool: &PgPool,
     id: i64,
     name: &str,
     email: &str,
@@ -98,7 +98,7 @@ pub async fn update(
     department_id: Option<i64>,
 ) -> Result<u64, sqlx::Error> {
     let r = sqlx::query(
-        "UPDATE users SET name = ?, email = ?, role = ?, department_id = ? WHERE id = ?",
+        "UPDATE users SET name = $1, email = $2, role = $3, department_id = $4 WHERE id = $5",
     )
     .bind(name)
     .bind(email.to_lowercase())
@@ -110,8 +110,8 @@ pub async fn update(
     Ok(r.rows_affected())
 }
 
-pub async fn set_active(pool: &SqlitePool, id: i64, active: bool) -> Result<u64, sqlx::Error> {
-    let r = sqlx::query("UPDATE users SET is_active = ? WHERE id = ?")
+pub async fn set_active(pool: &PgPool, id: i64, active: bool) -> Result<u64, sqlx::Error> {
+    let r = sqlx::query("UPDATE users SET is_active = $1 WHERE id = $2")
         .bind(active)
         .bind(id)
         .execute(pool)
@@ -119,8 +119,8 @@ pub async fn set_active(pool: &SqlitePool, id: i64, active: bool) -> Result<u64,
     Ok(r.rows_affected())
 }
 
-pub async fn set_password(pool: &SqlitePool, id: i64, hash: &str) -> Result<u64, sqlx::Error> {
-    let r = sqlx::query("UPDATE users SET password_hash = ? WHERE id = ?")
+pub async fn set_password(pool: &PgPool, id: i64, hash: &str) -> Result<u64, sqlx::Error> {
+    let r = sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
         .bind(hash)
         .bind(id)
         .execute(pool)
@@ -128,13 +128,13 @@ pub async fn set_password(pool: &SqlitePool, id: i64, hash: &str) -> Result<u64,
     Ok(r.rows_affected())
 }
 
-pub async fn count(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
+pub async fn count(pool: &PgPool) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar("SELECT COUNT(*) FROM users")
         .fetch_one(pool)
         .await
 }
 
-pub async fn list_pending(pool: &SqlitePool) -> Result<Vec<User>, sqlx::Error> {
+pub async fn list_pending(pool: &PgPool) -> Result<Vec<User>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         cols!(),
@@ -144,22 +144,22 @@ pub async fn list_pending(pool: &SqlitePool) -> Result<Vec<User>, sqlx::Error> {
     .await
 }
 
-pub async fn list_admins(pool: &SqlitePool) -> Result<Vec<User>, sqlx::Error> {
+pub async fn list_admins(pool: &PgPool) -> Result<Vec<User>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         cols!(),
-        " FROM users WHERE role = 'admin' AND is_active = 1 AND approval_status = 'approved'"
+        " FROM users WHERE role = 'admin' AND is_active AND approval_status = 'approved'"
     ))
     .fetch_all(pool)
     .await
 }
 
 pub async fn set_approval_status(
-    pool: &SqlitePool,
+    pool: &PgPool,
     id: i64,
     status: AccountStatus,
 ) -> Result<u64, sqlx::Error> {
-    let r = sqlx::query("UPDATE users SET approval_status = ? WHERE id = ?")
+    let r = sqlx::query("UPDATE users SET approval_status = $1 WHERE id = $2")
         .bind(status)
         .bind(id)
         .execute(pool)

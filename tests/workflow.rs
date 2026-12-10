@@ -242,7 +242,7 @@ async fn full_approval_flow_with_history() {
 
     let hist = hod.get("/approvals/history").await;
     assert!(hist.body.contains("Student CSE 1"));
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM approvals WHERE request_id = ?")
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM approvals WHERE request_id = $1")
         .bind(id)
         .fetch_one(&app.state.pool)
         .await
@@ -402,7 +402,7 @@ async fn domain_layer_rejects_invalid_transitions_even_without_ui() {
     let user_id = |email: &'static str| {
         let pool = app.state.pool.clone();
         async move {
-            sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE email = ?")
+            sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE email = $1")
                 .bind(email)
                 .fetch_one(&pool)
                 .await

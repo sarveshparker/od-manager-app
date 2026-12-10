@@ -12,7 +12,7 @@ use crate::domain::access;
 use crate::domain::{ApprovalAction, Role};
 use crate::errors::{AppError, AppResult};
 use crate::models::RequestView;
-use crate::repositories::{approvals, requests, students};
+use crate::repositories::{approvals, documents, requests, students};
 use crate::state::AppState;
 use crate::templates::{base_context, render};
 
@@ -84,9 +84,9 @@ pub async fn document(
     if !is_safe_stored_name(&name) {
         return Err(AppError::NotFound);
     }
-    let bytes = tokio::fs::read(state.config.upload_dir.join(&name))
-        .await
-        .map_err(|_| AppError::NotFound)?;
+    let bytes = documents::get(&state.pool, &name)
+        .await?
+        .ok_or(AppError::NotFound)?;
     let mut resp = bytes.into_response();
     let h = resp.headers_mut();
     h.insert(

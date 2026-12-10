@@ -1,4 +1,4 @@
-use sqlx::SqlitePool;
+use sqlx::PgPool;
 
 pub struct Report {
     pub by_department: Vec<(String, i64)>,
@@ -7,7 +7,7 @@ pub struct Report {
     pub by_status: Vec<(String, i64)>,
 }
 
-pub async fn build(pool: &SqlitePool) -> Result<Report, sqlx::Error> {
+pub async fn build(pool: &PgPool) -> Result<Report, sqlx::Error> {
     let by_department = sqlx::query_as(
         "SELECT d.name, COUNT(r.id) FROM departments d \
          LEFT JOIN students s ON s.department_id = d.id \
@@ -17,7 +17,7 @@ pub async fn build(pool: &SqlitePool) -> Result<Report, sqlx::Error> {
     .fetch_all(pool)
     .await?;
     let by_month = sqlx::query_as(
-        "SELECT substr(from_date, 1, 7), COUNT(*) FROM od_requests GROUP BY 1 ORDER BY 1",
+        "SELECT to_char(from_date, 'YYYY-MM'), COUNT(*) FROM od_requests GROUP BY 1 ORDER BY 1",
     )
     .fetch_all(pool)
     .await?;

@@ -62,7 +62,7 @@ async fn uploads_are_not_served_directly() {
         )
         .await,
     );
-    let name: String = sqlx::query_scalar("SELECT document_path FROM od_requests WHERE id = ?")
+    let name: String = sqlx::query_scalar("SELECT document_path FROM od_requests WHERE id = $1")
         .bind(id)
         .fetch_one(&app.state.pool)
         .await

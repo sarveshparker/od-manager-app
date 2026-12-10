@@ -1,6 +1,6 @@
 # OD Manager
 
-Web app for a college to manage On-Duty (OD) permission requests. Rust (Axum + Tokio), SQLite (SQLx),
+Web app for a college to manage On-Duty (OD) permission requests. Rust (Axum + Tokio), PostgreSQL / Supabase (SQLx),
 server-rendered Tera templates with Bootstrap 5.
 
 Workflow: Student submits → Class Advisor approves → HOD approves → **Approved**.
@@ -9,11 +9,11 @@ still *Pending Advisor*.
 
 ## Setup
 
-Requires a stable Rust toolchain (<https://rustup.rs>).
+Requires a stable Rust toolchain (<https://rustup.rs>) and a PostgreSQL database (local Postgres or Supabase).
 
 ```bash
 cp .env.example .env        # adjust if needed; .env is git-ignored
-cargo run                   # http://127.0.0.1:3000 (creates ./data/od.db and applies migrations)
+cargo run                   # http://127.0.0.1:3000 (applies migrations to DATABASE_URL)
 ```
 
 There are **no built-in accounts**. On a fresh database every page redirects to **/setup**, where you create
@@ -41,9 +41,9 @@ CRs cannot recommend their own requests.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | `sqlite://./data/od.db` | SQLite file (created automatically) |
+| `DATABASE_URL` | `postgres://postgres@127.0.0.1:5432/od_manager` | PostgreSQL URL. Falls back to `POSTGRES_URL_NON_POOLING`, then `POSTGRES_URL` (set by Supabase's Vercel integration) |
 | `BIND_ADDR` | `127.0.0.1:3000` | Listen address |
-| `UPLOAD_DIR` | `./uploads` | Where proof documents are stored (never served directly) |
+| `SETUP_TOKEN` | empty | Secret code required on `/setup` (required in production) |
 | `PRODUCTION` | `false` | `true` adds the `Secure` flag to the session cookie (use behind HTTPS) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | empty | Optional. With no `SMTP_HOST`, emails are written to the log instead of sent |
 | `RUST_LOG` | `info,od_manager=debug` | Log filter |
@@ -55,8 +55,11 @@ Versioned SQL files live in `./migrations` and are applied automatically on serv
 
 ### Tests and quality checks
 
+Integration tests need a PostgreSQL server: `TEST_DATABASE_URL` (default
+`postgres://postgres@127.0.0.1:55432/postgres`). Each test creates its own schema there.
+
 ```bash
-cargo test                              # unit tests (domain rules) + integration tests (in-memory router, temp SQLite DB)
+cargo test                              # unit tests + integration tests (each test gets its own Postgres schema)
 cargo fmt
 cargo clippy --all-targets -- -D warnings
 ```
@@ -90,26 +93,24 @@ tests/            integration tests
 
 ## Security notes
 
-* Passwords: argon2id. Sessions: `tower-sessions` in SQLite; cookie is HttpOnly, SameSite=Lax, Secure when `PRODUCTION=true`; session id is cycled on login.
+* Passwords: argon2id. Sessions: `tower-sessions` in PostgreSQL; cookie is HttpOnly, SameSite=Lax, Secure when `PRODUCTION=true`; session id is cycled on login.
 * CSRF: a session-bound token checked by middleware on every non-GET request (hidden `csrf_token` field, or `X-CSRF-Token` header). Multipart forms carry the token in the form's action query string because their bodies are not buffered.
 * Login is rate limited per IP (burst of 5, one more attempt every 12 s) with `tower_governor`. Behind a reverse proxy the peer IP is the proxy's; adapt the key extractor in `src/app.rs` if you need `X-Forwarded-For`.
 * Records a user may not see return 404. Wrong role returns 403.
-* Uploads: PDF/JPG/PNG only, ≤ 5 MB, content signature checked, stored under random names in `UPLOAD_DIR` and served only through `/requests/{id}/document` after an access check.
+* Uploads: PDF/JPG/PNG only, ≤ 5 MB, content signature checked, stored under random names in the `documents` table and served only through `/requests/{id}/document` after an access check.
 * SQL: only parameterized SQLx queries (SQLx 0.9 also rejects runtime-built SQL strings).
 
-## Deploying (Render, HTTPS included)
+## Deploying (Vercel + Supabase)
 
-GitHub Pages cannot run this server. `render.yaml` and the `Dockerfile` deploy it to Render, which serves it
-over HTTPS automatically and stores the SQLite database and uploads under `/data`.
+The app runs on Vercel (Rust runtime; `src/main.rs` switches to Vercel's handler when `VERCEL` is set)
+with its data in a Supabase PostgreSQL database, so accounts, requests and proof files survive restarts.
 
-1. Push the repo to GitHub.
-2. Render dashboard → **New → Blueprint** → pick this repo → **Apply**. The blueprint uses the **free plan**, which has no
-   persistent disk: data is wiped on restart, redeploy and idle spin-down (demo use only). For real use set `plan: starter`
-   and uncomment the `disk` block in `render.yaml`.
-3. Open the `https://<name>.onrender.com` URL, go to `/setup` and create the admin **immediately**.
-4. Optional: add `SMTP_*` variables in the service's Environment tab to send real emails.
-
-`PRODUCTION=true` (set in the blueprint) marks the session cookie `Secure`. Back up the `/data` disk regularly.
+1. Vercel project → **Storage / Integrations → Supabase** → create or connect a project. This adds
+   `POSTGRES_URL_NON_POOLING` and `POSTGRES_URL` to the project's environment variables.
+   (Or set `DATABASE_URL` yourself to Supabase's **Session pooler** connection string with `?sslmode=require`.
+   Avoid the transaction pooler on port 6543: SQLx uses prepared statements.)
+2. Set `SETUP_TOKEN` to a secret code.
+3. Redeploy, open the site, go to `/setup` and create the admin with the setup code.
 
 ## Security notes
 

@@ -1,5 +1,5 @@
 //! Demo data used by the `seed` binary and by tests.
-use sqlx::SqlitePool;
+use sqlx::PgPool;
 
 use crate::auth::password;
 use crate::domain::Role;
@@ -11,7 +11,7 @@ pub const STAFF_PASSWORD: &str = "Staff@123";
 pub const STUDENT_PASSWORD: &str = "Student@123";
 
 /// Creates the demo data. Returns false if data already exists.
-pub async fn run(pool: &SqlitePool) -> Result<bool, Box<dyn std::error::Error>> {
+pub async fn run(pool: &PgPool) -> Result<bool, Box<dyn std::error::Error>> {
     if users::find_by_email(pool, ADMIN_EMAIL).await?.is_some() {
         return Ok(false);
     }

@@ -10,7 +10,41 @@ use tower::ServiceExt;
 pub struct TestApp {
     pub router: Router,
     pub state: od_manager::state::AppState,
-    pub _dir: tempfile::TempDir,
+}
+
+/// Base URL of a throwaway PostgreSQL server for tests (TEST_DATABASE_URL).
+fn test_db_url() -> String {
+    std::env::var("TEST_DATABASE_URL")
+        .unwrap_or_else(|_| "postgres://postgres@127.0.0.1:55432/postgres".into())
+}
+
+/// Each test gets its own schema, so tests can run in parallel against one server.
+async fn fresh_schema() -> (String, String) {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    let base = test_db_url();
+    let schema = format!(
+        "t_{}_{}_{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::SeqCst),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .subsec_nanos()
+    );
+    let mut conn = <sqlx::PgConnection as sqlx::Connection>::connect(&base)
+        .await
+        .expect("start the test Postgres or set TEST_DATABASE_URL");
+    // schema is built only from numbers above, so it is safe to splice in
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+        .execute(&mut conn)
+        .await
+        .unwrap();
+    let sep = if base.contains('?') { '&' } else { '?' };
+    (
+        format!("{base}{sep}options=-c%20search_path%3D{schema}"),
+        schema,
+    )
 }
 
 impl TestApp {
@@ -33,8 +67,8 @@ impl TestApp {
     }
 
     async fn build(with_demo: bool, tweak: impl FnOnce(&mut Config)) -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        let mut config = Config::for_test(&dir.path().join("test.db"), dir.path().join("uploads"));
+        let (url, schema) = fresh_schema().await;
+        let mut config = Config::for_test(url, schema);
         config.login_burst = 1000;
         tweak(&mut config);
         let state = app::build_state(config).await.unwrap();
@@ -45,7 +79,6 @@ impl TestApp {
         TestApp {
             router,
             state,
-            _dir: dir,
         }
     }
 
