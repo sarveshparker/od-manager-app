@@ -169,12 +169,12 @@ pub async fn build_router(state: AppState) -> Result<Router, Box<dyn std::error:
 }
 
 /// Static assets are compiled into the binary so they work on hosts without a file system layout
-/// (such as Vercel). Cached for an hour.
+/// (such as Vercel). Browsers revalidate them, so a new deploy shows at once.
 fn asset(content_type: &'static str, body: &'static str) -> impl axum::response::IntoResponse {
     (
         [
             (axum::http::header::CONTENT_TYPE, content_type),
-            (axum::http::header::CACHE_CONTROL, "public, max-age=3600"),
+            (axum::http::header::CACHE_CONTROL, "no-cache"),
         ],
         body,
     )

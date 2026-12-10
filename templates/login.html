@@ -1,18 +1,60 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock title %}
+{% block body_class %}landing{% endblock body_class %}
+{% block hero %}
+<section class="hero" aria-label="Introduction">
+  <p class="hero-words">Apply,<br>advise,<br>approve,<br>on duty.</p>
+</section>
+{% endblock hero %}
 {% block heading %}Log in{% endblock heading %}
-{% block side_note %}<p class="side-note">On-duty permissions for students, advisors and HODs.</p>{% endblock side_note %}
+{% block side_note %}<p class="side-note">On-duty permissions for students, class advisors and HODs.</p>{% endblock side_note %}
 {% block content %}
 <div class="auth-wrap">
-  <p class="auth-lead">Welcome back.<br><span class="text-muted">Sign in to continue.</span></p>
   <form method="post" action="/login" class="panel">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="mb-3"><label class="form-label" for="email">Email</label>
-      <input class="form-control" id="email" name="email" type="email" value="{{ email }}" required autofocus></div>
+      <input class="form-control" id="email" name="email" type="email" value="{{ email }}" required></div>
     <div class="mb-3"><label class="form-label" for="password">Password</label>
       <input class="form-control" id="password" name="password" type="password" required></div>
-    <button class="btn btn-primary" type="submit">Log in</button>
-    <a class="btn btn-link" href="/register">Create an account</a>
+    <div class="d-flex flex-wrap gap-3 align-items-center">
+      <button class="btn btn-primary" type="submit">Log in &gt;</button>
+      <a class="btn btn-link" href="/register">Create an account</a>
+    </div>
   </form>
 </div>
 {% endblock content %}
+{% block after %}
+<section class="burst" aria-label="How a request works">
+  <div class="burst-stage" id="burst">
+    <div class="burst-box"><span>How does it work?</span></div>
+    <span class="bl major" data-a="-100" data-r="1.2">Apply</span>
+    <span class="bl minor" data-a="-62" data-r="1.05">Proof upload</span>
+    <span class="bl major" data-a="-28" data-r="1.15">Advisor</span>
+    <span class="bl minor" data-a="8" data-r="1.08">Max 10 days</span>
+    <span class="bl major" data-a="40" data-r="1.15">HOD</span>
+    <span class="bl minor" data-a="70" data-r="1.05">No overlap</span>
+    <span class="bl major" data-a="100" data-r="1.2">Approved</span>
+    <span class="bl minor" data-a="135" data-r="1.08">Comment on reject</span>
+    <span class="bl major" data-a="168" data-r="1.15">Class rep</span>
+    <span class="bl minor" data-a="200" data-r="1.08">Cancel while pending</span>
+    <span class="bl major" data-a="232" data-r="1.15">Reports</span>
+  </div>
+  <p class="burst-cap">Student — Class advisor — HOD</p>
+</section>
+<section class="sky" aria-label="Roles and OD types">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="sky-labels" id="sky-labels">
+    <span data-x=".12" data-y=".14">Event</span>
+    <span data-x=".33" data-y=".2">Competition</span>
+    <span data-x=".78" data-y=".25">Sports</span>
+    <span data-x=".16" data-y=".33">Workshop</span>
+    <span data-x=".57" data-y=".4">Placement</span>
+    <span data-x=".42" data-y=".52">Student</span>
+    <span data-x=".09" data-y=".57">Advisor</span>
+    <span data-x=".64" data-y=".68">HOD</span>
+    <span data-x=".85" data-y=".55">Admin</span>
+  </div>
+  <p class="sky-cap">Drag to explore — log in to open</p>
+  <a class="pill-btn" href="#main">Log in &gt;</a>
+</section>
+{% endblock after %}
